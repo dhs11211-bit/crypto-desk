@@ -1,0 +1,11 @@
+# Never upload secrets or local data to Google Cloud Build.
+.env
+.env.*
+!.env.example
+cdp_api_key.json
+*.json
+state*
+trades*
+.venv/
+__pycache__/
+*.zip

@@ -1,1 +1,106 @@
-# crypto-desk
+# Crypto day-trade desk, Coinbase edition
+
+> `practice/index.html` is the practice desk and strategy tester (simulated prices, 0.6% fees). Open it in any browser.
+
+A small app that trades on Coinbase Advanced Trade. Run it on your own computer, or put it online as a
+private website on Google Cloud (see that section). Your API key is never sent anywhere except Coinbase.
+
+## 1. Install (once)
+
+You need Python 3.10 or newer (python.org). Then, in a terminal inside this folder:
+
+    python3 -m venv .venv
+    source .venv/bin/activate        # Windows: .venv\Scripts\activate
+    pip install -r requirements.txt
+    cp .env.example .env             # Windows: copy .env.example .env
+
+## 2. Try it in demo mode (no Coinbase account needed)
+
+`.env` starts with `DEMO=true`. Run:
+
+    python app.py
+
+Open http://127.0.0.1:8787. Click around: preview, buy, sell, watch a stop trigger.
+
+## 3. Create a Coinbase API key
+
+1. Sign in to the Coinbase Developer Platform (portal.cdp.coinbase.com) with your Coinbase account.
+2. Create a secret API key for Advanced Trade.
+3. Give it **View** and **Trade** permissions only. **Do not enable Transfer or Withdraw.**
+   Then even if the key leaked, nobody could move money out of your account with it.
+4. If Coinbase offers an IP allowlist, add your home IP address.
+5. Download the key file and save it in this folder as `cdp_api_key.json`.
+
+Never paste the key into a chat, email, website or code you share. If you think it leaked, delete it on Coinbase right away.
+
+## 4. Paper trade with real prices
+
+In `.env` set `DEMO=false` and leave `LIVE_TRADING=false`. Restart the app (Ctrl+C, then `python app.py`).
+You'll see your real balances, real prices and **your real fee rate**, but no real orders are sent.
+Do this for a few weeks. The journal shows whether you're making money after fees.
+
+## 5. Trade real money
+
+When the paper journal is positive after fees, set `LIVE_TRADING=true` and restart. The banner turns red.
+
+Every real trade works like this:
+- **Preview** shows Coinbase's own fee quote, how much you lose if the stop hits, and what you make if the target hits.
+- **Place real order** sends a market buy, then immediately places a stop-loss + take-profit order on Coinbase.
+  These sit on Coinbase, so they work even if your computer is off.
+- **Sell now** cancels that protective order and sells at market.
+- If the protective order can't be placed or gets cancelled, a red warning appears with Sell now and Protect again buttons.
+
+Safety limits (in `.env`): orders above `MAX_ORDER_USD` are refused, and buying stops for the day once
+realised losses reach `DAILY_LOSS_LIMIT_USD`. Start small and only raise them if the journal earns it.
+
+## Put it online on Google Cloud (your own private website)
+
+This turns the app into a website at an address like `https://crypto-desk-xxxx.us-central1.run.app`
+that you can open from your phone or any computer. It runs on **Cloud Run** in your Google Cloud project.
+Nobody can use it without your password **and** a 6-digit code from an authenticator app on your phone.
+
+What gets set up:
+- **Cloud Run** runs the app (at most one copy, so trades are never handled twice).
+- **Firestore** keeps your open positions and trade journal.
+- **Secret Manager** keeps your Coinbase key and login secrets. They are never in the code or the upload.
+- Cost is usually small for one person (Cloud Run scales to zero when you aren't using it). Check the
+  Billing page in the Google Cloud Console.
+
+Steps:
+1. In the Google Cloud Console (console.cloud.google.com), create or pick a project and make sure **billing is enabled** for it.
+2. Open **Cloud Shell** (the `>_` button at the top right).
+3. Upload `crypto-desk-coinbase.zip` (Cloud Shell's ⋮ menu > Upload), then run:
+
+       unzip crypto-desk-coinbase.zip && cd live
+       gcloud config set project YOUR_PROJECT_ID
+
+4. Optional now, or later: upload your Coinbase key file the same way, then move it into the folder:
+   `mv ~/cdp_api_key.json ~/live/` (rename it to `cdp_api_key.json` if Coinbase named it differently).
+   The script moves it into Secret Manager and deletes the uploaded copy. Without it the site runs in demo mode.
+5. Deploy. Use your own time zone; it decides when the daily loss limit resets:
+
+       TIMEZONE=America/New_York bash deploy.sh
+
+6. At the end it prints your site address, your **password** and an **authenticator setup key**, once.
+   Save the password in a password manager and add the key to Google Authenticator (Add > Enter a setup key).
+
+Changing things later: run `bash deploy.sh` again with the settings you want, for example
+`LIVE_TRADING=true MAX_ORDER_USD=50 TIMEZONE=America/New_York bash deploy.sh`.
+Every run keeps your login, key and trades. Lost your login? `bash deploy.sh --reset-login`.
+
+Good to know for the cloud version:
+- **Don't** turn on an IP allowlist for the Coinbase key: Cloud Run's outgoing address changes.
+  The key's protection is View + Trade only, with Transfer off.
+- Your real stop-loss and take-profit orders sit on Coinbase, so they work even when the site is asleep.
+  Paper-trade stops are only checked while the site is open in a browser.
+- To take the site down: Cloud Console > Cloud Run > crypto-desk > Delete. To revoke the key, delete it on Coinbase.
+
+## Things to know
+
+- **Fees.** At low volume a Coinbase market order's fee is often around 0.6% each way (the practice page uses 0.6% too), so 1.2% or more per round trip (the app shows your actual rate).
+  A trade has to move more than that just to break even.
+- Stops can fill below the stop price when the market moves fast.
+- Only coins this app bought are tracked. It never sells coins you already held.
+- Every closed trade is kept for your records and taxes. Use the CSV download link under the trade journal.
+- Run on your computer, the app only accepts connections from that computer. Online, it requires your password and authenticator code.
+- This is software, not financial advice. You are responsible for the trades it places.

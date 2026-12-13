@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crypto day-trade desk · Coinbase</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf6);--mute:light-dark(#566079,#9aa3bd);--pale:light-dark(#eef2ff,#121933);--line:light-dark(#d3dbf2,#25305a);--cob:#1240e0;--acc:light-dark(#1240e0,#7d9bff);--up:light-dark(#07845a,#2fd08d);--dn:light-dark(#d1281e,#ff6a5c);--card:light-dark(#fff,#0f1529)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{margin:0;line-height:1.1}h1{font-size:clamp(24px,3.4vw,36px)}h3{font-size:18px}
+p{margin:0}
+.band{padding:16px max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--cob);color:#fff}header .wrap{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between}
+#mode{font-weight:700;padding:10px max(4vw,16px)}#mode.live{background:var(--dn);color:#fff}#mode.paper{background:var(--pale);color:var(--ink)}#mode.demo{background:#555;color:#fff}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:880px){.desk{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
+.stack>*+*{margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+button{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.buy{background:var(--up);border-color:var(--up);color:#fff}.sell{background:var(--dn);border-color:var(--dn);color:#fff}.wide{width:100%;font-size:17px}
+.px{font:700 clamp(28px,4vw,40px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#cv{display:block;width:100%;height:clamp(260px,40vw,400px)}
+label{display:block;font-size:14px;color:var(--mute)}
+input{font:16px system-ui,sans-serif;width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);margin-top:4px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:10px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}.kv span:first-child{color:var(--mute)}
+.small{font-size:13px;color:var(--mute)}
+.upc{color:var(--up)}.dnc{color:var(--dn)}
+.err{color:var(--dn);font-weight:600}
+.confirm{border:2px solid var(--ink);border-radius:6px;padding:12px}
+.warn{background:var(--dn);color:#fff;padding:10px 12px;border-radius:5px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:14px;border-bottom:1px solid var(--line);padding:8px 8px 8px 0}
+td{border-bottom:1px solid var(--line);padding:8px 8px 8px 0}
+.scroll{overflow-x:auto}
+a{color:var(--acc)}
+[hidden]{display:none!important}
+.pal{position:absolute;width:0;height:0;overflow:hidden}
+</style></head><body>
+<header class="band"><div class="wrap"><h1>Crypto day-trade desk</h1><div class="seg" style="align-items:center;gap:12px"><p id="clock">Connecting to Coinbase…</p><button id="logout" hidden style="background:transparent;color:#fff;border-color:#fff">Sign out</button></div></div></header>
+<div id="mode"></div>
+<main class="band"><div class="wrap stack">
+<div class="desk">
+ <div class="panel">
+  <div class="row"><div class="seg" id="coins"></div><div><span class="px" id="px">—</span> <span class="small" id="spread"></span></div></div>
+  <canvas id="cv" style="margin-top:10px" aria-label="One-minute candles from Coinbase, last three hours"></canvas>
+  <p class="small">One-minute candles from Coinbase, last three hours.</p>
+ </div>
+ <div class="panel stack">
+  <h3>Order ticket</h3>
+  <div class="kv"><span>Cash available</span><b id="cash">—</b></div>
+  <div class="kv"><span>Your Coinbase fee per fill</span><span id="fee">—</span></div>
+  <div class="kv"><span>Today's realised P&amp;L</span><b id="today">—</b></div>
+  <div class="g2">
+   <div><label for="usd">Amount, USD</label><input id="usd" type="number" min="1" step="1" value="20"></div>
+   <div><label for="stop">Stop-loss %</label><input id="stop" type="number" min="0.3" max="20" step="0.1" value="2"></div>
+   <div><label for="tp">Take-profit %</label><input id="tp" type="number" min="0.5" max="50" step="0.1" value="4"></div>
+  </div>
+  <p class="small" id="limits"></p>
+  <button class="buy wide" id="prev">Preview buy</button>
+  <div class="confirm stack" id="conf" hidden>
+   <div id="confbody"></div>
+   <div class="seg"><button class="buy" id="place">Place order</button><button id="cancel">Cancel</button></div>
+  </div>
+  <p class="err" id="msg" role="alert"></p>
+ </div>
+</div>
+<div class="panel stack"><h3>Open positions</h3><div id="pos"></div></div>
+<div class="panel stack"><h3>Trade journal</h3><p class="small">Every closed trade is kept for your records and taxes. <a href="/trades.csv">Download all trades as CSV</a></p><div id="log"></div></div>
+</div></main>
+<div class="pal" aria-hidden="true"><i id="cUp" style="color:var(--up)"></i><i id="cDn" style="color:var(--dn)"></i><i id="cMute" style="color:var(--mute)"></i><i id="cLine" style="color:var(--line)"></i></div>
+<script>
+{
+const TOKEN='__TOKEN__',AUTH='__AUTH__'==='on';
+const $=s=>document.querySelector(s);
+const nf=(n,d=2)=>Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=n=>(n<0?'−$':'$')+nf(Math.abs(n));
+const sgn=n=>(n>=0?'+':'')+usd(n);
+const cls=n=>n>=0?'upc':'dnc';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dg=p=>p>1000?2:p>10?3:5;
+let S=null,prod=null,candles=[],busy=false;
+async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify(body)}:{});if(r.status===401&&AUTH){location.href='/login';return}
+ const j=await r.json().catch(()=>({error:'Unexpected response ('+r.status+')'}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
+const msg=t=>{$('#msg').textContent=t||''};
+const order=()=>({product:prod,usd:+$('#usd').value,stop_pct:+$('#stop').value,tp_pct:+$('#tp').value});
+
+async function refresh(){try{S=await api('/api/status');if(!prod)prod=S.products[0],loadCandles();render()}catch(e){$('#clock').textContent='Connection problem: '+e.message}}
+async function loadCandles(){try{candles=await api('/api/candles?product='+encodeURIComponent(prod));draw()}catch(e){}}
+function render(){
+ const m=$('#mode');m.className=S.mode;
+ m.textContent={live:'LIVE TRADING — orders use real money in your Coinbase account.',paper:'Paper trading — real Coinbase prices and fees, but no real orders are sent. Set LIVE_TRADING=true in .env to trade for real.',demo:'Demo — simulated exchange, no Coinbase connection.'}[S.mode];
+ $('#clock').textContent='Updated '+S.time;
+ $('#coins').innerHTML=S.products.map(p=>`<button data-p="${esc(p)}" aria-pressed="${p===prod}">${esc(p.split('-')[0])}</button>`).join('');
+ const q=S.quotes[prod]||{};$('#px').textContent=q.ask?'$'+nf(q.ask,dg(q.ask)):'—';$('#spread').textContent=q.bid?`bid ${nf(q.bid,dg(q.bid))}`:'';
+ const quote=prod.split('-')[1];$('#cash').textContent=usd(S.balances[quote]||0)+' '+quote;
+ const t=S.fee_tier||{};$('#fee').textContent=nf(S.taker_fee*100,2)+'%'+(t.pricing_tier?` (${t.pricing_tier} tier)`:'');
+ const td=$('#today');td.textContent=sgn(S.realized_today);td.className=cls(S.realized_today);
+ $('#limits').textContent=`Max ${usd(S.limits.max_order_usd)} per order · trading stops for the day after ${usd(S.limits.daily_loss_limit_usd)} of losses. Change these in .env.`;
+ $('#place').textContent=S.mode==='live'?'Place real order':'Place paper order';
+ $('#pos').innerHTML=S.positions.length?S.positions.map(p=>`<div class="stack" style="border-top:1px solid var(--line);padding-top:12px">
+  ${p.warning?`<p class="warn">${esc(p.warning)}</p>`:''}
+  <div class="row"><b>${esc(p.product)}${p.paper?' · paper':''}</b><span class="${cls(p.unrealized||0)}">${p.status==='pending'?'Confirming fill…':'Open P&L after exit fee '+sgn(p.unrealized||0)}</span></div>
+  ${p.status==='pending'?'':`<div class="g2 small"><span>Size ${nf(p.size,8)}</span><span>Entry ${usd(p.entry)}</span><span>Stop ${usd(p.stop)}</span><span>Target ${usd(p.tp)}</span><span>${p.paper?'Stop and target watched by this app':p.bracket_id?'Stop and target live on Coinbase':'Not protected'}</span></div>`}
+  <div class="seg"><button class="sell" data-close="${esc(p.product)}">Sell now</button>${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div></div>`).join(''):'<p class="small">No open positions.</p>';
+ $('#log').innerHTML=S.trades.length?`<div class="scroll"><table><thead><tr><th>Closed</th><th>Coin</th><th>Entry</th><th>Exit</th><th>Fees</th><th>Net P&amp;L</th><th>Reason</th></tr></thead><tbody>${S.trades.map(t=>`<tr><td>${esc(t.closed)}${t.paper?' · paper':''}</td><td>${esc(t.product)}</td><td>${usd(t.entry)}</td><td>${usd(t.exit)}</td><td>${usd(t.fees)}</td><td class="${cls(t.pnl)}">${sgn(t.pnl)}</td><td>${esc(t.reason)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No closed trades yet.</p>';
+ draw()}
+
+const col=id=>getComputedStyle(document.getElementById(id)).color;
+const cv=$('#cv');
+function draw(){const W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;if(!W||!candles.length)return;cv.width=W*r;cv.height=H*r;const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);
+ const C={up:col('cUp'),dn:col('cDn'),mute:col('cMute'),line:col('cLine')},R=80,n=Math.min(candles.length,Math.floor((W-R)/6)),vis=candles.slice(-n);
+ const pos=S&&S.positions.find(p=>p.product===prod&&p.status!=='pending');let lo=Math.min(...vis.map(c=>c.l)),hi=Math.max(...vis.map(c=>c.h));
+ if(pos){lo=Math.min(lo,pos.stop);hi=Math.max(hi,pos.tp)}const pd=(hi-lo)*.06||1;lo-=pd;hi+=pd;
+ const y=v=>8+(hi-v)/(hi-lo)*(H-16),cw=(W-R)/n;g.font='13px system-ui,sans-serif';g.textBaseline='middle';
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g.strokeStyle=C.line;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillStyle=C.mute;g.fillText(nf(v,dg(v)>2?dg(v):0),W-R+6,y(v))}
+ vis.forEach((c,i)=>{const x=i*cw+cw/2;g.strokeStyle=g.fillStyle=c.c>=c.o?C.up:C.dn;g.beginPath();g.moveTo(x,y(c.h));g.lineTo(x,y(c.l));g.stroke();g.fillRect(x-Math.max(1,cw*.3),y(Math.max(c.o,c.c)),Math.max(1,cw*.6),Math.max(1,Math.abs(y(c.o)-y(c.c))))});
+ if(pos)[[pos.entry,C.mute,'Entry'],[pos.stop,C.dn,'Stop'],[pos.tp,C.up,'Target']].forEach(([v,c,l])=>{g.setLineDash([5,4]);g.strokeStyle=c;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.setLineDash([]);g.fillStyle=c;g.fillText(l,6,y(v)-9)})}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+
+$('#coins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;prod=b.dataset.p;candles=[];$('#conf').hidden=true;render();loadCandles()});
+$('#prev').addEventListener('click',async()=>{msg('');try{const p=await api('/api/preview',order());
+ $('#confbody').innerHTML=`<p><b>${p.live?'Real order':'Paper order'}: buy ${esc(prod)} for ${usd(p.usd)}</b></p>
+ <div class="kv"><span>About</span><span>${nf(p.size,8)} at ~${usd(p.price)}</span></div>
+ <div class="kv"><span>Coinbase fee</span><span>${usd(p.fee)}</span></div>
+ <div class="kv"><span>Stop / target</span><span>${usd(p.stop)} / ${usd(p.tp)}</span></div>
+ <div class="kv"><span>If stopped out, you lose about</span><b class="dnc">${usd(p.max_loss)}</b></div>
+ <div class="kv"><span>If target hits, you make about</span><b class="upc">${usd(p.target_gain)}</b></div>
+ <div class="kv"><span>Price needed just to break even</span><span>${usd(p.breakeven)}</span></div>
+ ${(p.warnings||[]).map(w=>`<p class="small">${esc(w)}</p>`).join('')}<p class="small">Fast markets can fill the stop below its price.</p>`;
+ $('#conf').hidden=false}catch(e){msg(e.message)}});
+$('#cancel').addEventListener('click',()=>{$('#conf').hidden=true});
+$('#place').addEventListener('click',async e=>{if(busy)return;busy=true;e.target.disabled=true;msg('');try{await api('/api/buy',order());$('#conf').hidden=true}catch(err){msg(err.message)}busy=false;e.target.disabled=false;refresh()});
+$('#pos').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||busy)return;busy=true;b.disabled=true;msg('');
+ try{if(b.dataset.close)await api('/api/close',{product:b.dataset.close});else await api('/api/protect',{product:b.dataset.protect})}catch(err){msg(err.message)}busy=false;refresh()});
+['usd','stop','tp'].forEach(id=>{const el=$('#'+id);const v=localStorage.getItem('live-'+id);if(v)el.value=v;el.addEventListener('change',()=>{localStorage.setItem('live-'+id,el.value);$('#conf').hidden=true})});
+if(AUTH){$('#logout').hidden=false;$('#logout').addEventListener('click',async()=>{try{await api('/logout',{})}catch(e){}location.href='/login'})}
+refresh();setInterval(()=>{if(!document.hidden)refresh()},3000);setInterval(()=>{if(!document.hidden&&prod)loadCandles()},20000);
+}
+</script>
+</body></html>

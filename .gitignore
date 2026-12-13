@@ -1,0 +1,8 @@
+.env
+cdp_api_key.json
+*.json
+state*
+trades*
+.venv/
+__pycache__/
+*.zip
