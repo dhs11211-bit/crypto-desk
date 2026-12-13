@@ -1,145 +1,333 @@
 <!DOCTYPE html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Crypto day-trade desk · Coinbase</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daytrade · Coinbase</title>
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Daytrade"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf6);--mute:light-dark(#566079,#9aa3bd);--pale:light-dark(#eef2ff,#121933);--line:light-dark(#d3dbf2,#25305a);--cob:#1240e0;--acc:light-dark(#1240e0,#7d9bff);--up:light-dark(#07845a,#2fd08d);--dn:light-dark(#d1281e,#ff6a5c);--card:light-dark(#fff,#0f1529)}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-h1,h2,h3{margin:0;line-height:1.1}h1{font-size:clamp(24px,3.4vw,36px)}h3{font-size:18px}
-p{margin:0}
-.band{padding:16px max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
-header{background:var(--cob);color:#fff}header .wrap{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between}
-#mode{font-weight:700;padding:10px max(4vw,16px)}#mode.live{background:var(--dn);color:#fff}#mode.paper{background:var(--pale);color:var(--ink)}#mode.demo{background:#555;color:#fff}
-.desk{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
-@media(max-width:880px){.desk{grid-template-columns:minmax(0,1fr)}}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
-.stack>*+*{margin-top:12px}
-.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
-.seg{display:flex;flex-wrap:wrap;gap:4px}
-button{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.buy{background:var(--up);border-color:var(--up);color:#fff}.sell{background:var(--dn);border-color:var(--dn);color:#fff}.wide{width:100%;font-size:17px}
-.px{font:700 clamp(28px,4vw,40px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-#cv{display:block;width:100%;height:clamp(260px,40vw,400px)}
-label{display:block;font-size:14px;color:var(--mute)}
-input{font:16px system-ui,sans-serif;width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);margin-top:4px}
-.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:10px}
-.kv{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}.kv span:first-child{color:var(--mute)}
-.small{font-size:13px;color:var(--mute)}
-.upc{color:var(--up)}.dnc{color:var(--dn)}
-.err{color:var(--dn);font-weight:600}
-.confirm{border:2px solid var(--ink);border-radius:6px;padding:12px}
-.warn{background:var(--dn);color:#fff;padding:10px 12px;border-radius:5px;font-weight:600}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
-th{text-align:left;color:var(--mute);font-weight:600;font-size:14px;border-bottom:1px solid var(--line);padding:8px 8px 8px 0}
-td{border-bottom:1px solid var(--line);padding:8px 8px 8px 0}
-.scroll{overflow-x:auto}
-a{color:var(--acc)}
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--fill:light-dark(#e9e9ee,#2c2c2e);--fill2:light-dark(#f2f2f7,#2c2c2e);--sep:light-dark(rgba(60,60,67,.16),rgba(84,84,88,.55));--ink:light-dark(#000,#fff);--ink2:light-dark(rgba(60,60,67,.62),rgba(235,235,245,.62));--ink3:light-dark(rgba(60,60,67,.32),rgba(235,235,245,.32));--blue:light-dark(#007aff,#0a84ff);--green:light-dark(#1f8a3b,#30d158);--red:light-dark(#d92d20,#ff453a);--gpill:light-dark(#34c759,#30d158);--rpill:light-dark(#ff3b30,#ff453a);--bar:light-dark(rgba(249,249,251,.82),rgba(22,22,24,.78))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif;overflow-x:clip;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+h1{font:700 34px/1.1 -apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;letter-spacing:-.02em}
+h2{font-size:22px;font-weight:700;letter-spacing:-.01em}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:8px}
+input,select{font:inherit;font-size:17px;color:var(--ink);background:transparent;border:0;text-align:right;min-height:44px;width:100%}
+select{appearance:none;-webkit-appearance:none;color:var(--ink2);cursor:pointer}
+.up{color:var(--green)}.dn{color:var(--red)}.mute{color:var(--ink2)}
+/* layout */
+.app{max-width:1180px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+@media(min-width:900px){.app{margin-left:240px;padding:28px 32px 48px;max-width:1220px}}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 4px 14px}
+.sub{font-size:15px;color:var(--ink2);margin-top:4px}
+.pill-badge{font-size:13px;font-weight:600;color:#a05a00;background:light-dark(#fff1d6,#3a2a10);padding:5px 10px;border-radius:99px;white-space:nowrap}
+:root[data-theme=dark] .pill-badge{color:#ffcc66}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pill-badge{color:#ffcc66}}
+.group{background:var(--card);border-radius:14px;overflow:hidden}
+.gt{font-size:13px;color:var(--ink2);margin:22px 16px 7px;text-transform:none}
+.gf{font-size:13px;color:var(--ink2);margin:7px 16px 0;line-height:1.4}
+.row{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 16px;position:relative}
+.row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.row>.l{flex:1}.row>.r{color:var(--ink2);text-align:right}
+.row.btn{width:100%;text-align:left;color:var(--blue)}.row.btn.red{color:var(--red)}
+.row.btn:active{background:var(--fill2)}
+/* trade view */
+.tv{display:grid;gap:16px}
+@media(min-width:900px){.tv{grid-template-columns:330px minmax(0,1fr);align-items:start}}
+.coin{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 16px;min-height:66px;position:relative}
+.coin+.coin::before{content:"";position:absolute;top:0;left:68px;right:0;border-top:.5px solid var(--sep)}
+.coin[aria-pressed=true]{background:light-dark(#eaf2ff,#2c2c2e)}
+.ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none}
+.ic.BTC{background:#f7931a}.ic.ETH{background:#627eea}.ic.SOL{background:linear-gradient(135deg,#9945ff,#14f195)}
+.coin .nm{flex:1}.coin .nm b{display:block;font-size:17px;font-weight:600}.coin .nm span{font-size:14px;color:var(--ink2)}
+.coin svg{flex:none}
+.coin .pr{text-align:right}.coin .pr b{display:block;font-size:16px;font-weight:600}
+.chg{display:inline-block;min-width:72px;text-align:center;font-size:14px;font-weight:600;color:#fff;border-radius:6px;padding:3px 6px;margin-top:3px}
+.chg.u{background:var(--gpill)}.chg.d{background:var(--rpill)}
+.detail{background:var(--card);border-radius:18px;padding:18px 16px 16px}
+.dh{display:flex;align-items:center;gap:12px}
+.dh .nm b{font-size:20px;font-weight:700;display:block}.dh .nm span{font-size:14px;color:var(--ink2)}
+.price{margin-top:14px}
+.price b{font:600 38px/1.05 -apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;letter-spacing:-.02em;display:block}
+.price span{font-size:16px;font-weight:600;display:inline-block;margin-top:4px}
+.price em{font-style:normal;color:var(--ink2);font-weight:400;font-size:15px;margin-left:6px}
+#cv{display:block;width:100%;height:clamp(230px,38vh,380px);margin-top:10px;touch-action:pan-y;cursor:crosshair}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
+.seg button{flex:1;min-height:32px;border-radius:7px;font-size:14px;font-weight:600;color:var(--ink);padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.ctl .seg:first-child{flex:1;min-width:200px}.ctl .seg:last-child{flex:none;min-width:max-content}.ctl .seg:last-child button{flex:none;padding:0 12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:20px;margin-top:16px}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats div{display:flex;justify-content:space-between;gap:8px;padding:10px 4px;border-bottom:.5px solid var(--sep);font-size:15px}
+.stats span{color:var(--ink2)}
+.cta{display:flex;gap:10px;margin-top:16px}
+.big{flex:1;min-height:52px;border-radius:14px;font-size:17px;font-weight:600;color:#fff;background:var(--blue)}
+.big.g{background:var(--gpill)}.big.r{background:var(--rpill)}
+.big:disabled{opacity:.4;cursor:not-allowed}
+.big:active:not(:disabled){filter:brightness(.92)}
+.poscard{margin-top:16px;background:var(--fill2);border-radius:14px;padding:14px 16px}
+.poscard .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.poscard .top b{font-size:22px;font-weight:700}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:5px 0}.kv span:first-child{color:var(--ink2)}
+.note{font-size:13px;color:var(--ink2);margin:12px 4px 0;line-height:1.45}
+/* portfolio */
+.hero{background:var(--card);border-radius:18px;padding:20px 18px}
+.hero span{font-size:15px;color:var(--ink2)}.hero b{display:block;font:700 40px/1.1 -apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:4px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--card);border-radius:14px;padding:14px 16px}
+.tile span{display:block;font-size:13px;color:var(--ink2)}.tile b{font-size:22px;font-weight:700}
+.hrow{display:flex;align-items:center;gap:12px;padding:10px 16px;position:relative}
+.hrow+.hrow::before{content:"";position:absolute;top:0;left:68px;right:0;border-top:.5px solid var(--sep)}
+.hrow .ic{width:36px;height:36px;font-size:13px}
+.hrow .m{flex:1}.hrow .m b{display:block;font-weight:600;font-size:16px}.hrow .m span{font-size:14px;color:var(--ink2)}
+.hrow .v{text-align:right}.hrow .v b{display:block;font-weight:600}.hrow .v span{font-size:13px;color:var(--ink2)}.hrow .v .up{color:var(--green)}.hrow .v .dn{color:var(--red)}
+.empty{padding:28px 16px;text-align:center;color:var(--ink2);font-size:15px}
+.two-col{display:grid;gap:0 24px}@media(min-width:900px){.two-col{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+/* stepper */
+.step{display:flex;align-items:center;background:var(--fill);border-radius:9px;flex:none}
+.step button{width:44px;height:34px;font-size:22px;line-height:1;color:var(--ink);display:grid;place-items:center}
+.step button+b,.step b+button{border-left:.5px solid var(--sep)}
+.step b{min-width:64px;text-align:center;font-size:15px;font-weight:600;padding:0 6px}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:92vh;overflow-y:auto;background:var(--bg);border-radius:14px 14px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:21}
+@media(min-width:900px){.sheet{bottom:auto;top:50%;border-radius:16px;transform:translateY(-40%) scale(.96);opacity:0;pointer-events:none;transition:transform .25s,opacity .2s}.sheet.on{transform:translateY(-50%);opacity:1;pointer-events:auto}}
+.sheet.on{transform:none}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--ink3);margin:2px auto 8px}
+.sh{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.sh h3{font-size:17px;font-weight:600}.sh button{color:var(--blue);font-size:17px;min-height:44px;min-width:60px;text-align:left}
+.sh .sp{min-width:60px}
+@media(prefers-reduced-motion:reduce){.sheet,.scrim{transition:none}}
+/* tab bar / sidebar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:10}
+.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;color:var(--ink2);text-decoration:none;min-height:44px;justify-content:center;border-radius:10px}
+.tabbar a[aria-current=page]{color:var(--blue)}
+.tabbar svg{width:26px;height:26px}
+.tabbar .brand{display:none}
+@media(min-width:900px){.tabbar{top:0;right:auto;width:240px;flex-direction:column;justify-content:flex-start;gap:4px;padding:24px 14px;border-top:0;border-right:.5px solid var(--sep)}
+ .tabbar .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;padding:0 10px 18px}
+ .tabbar a{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;font-size:16px;padding:0 12px;color:var(--ink)}
+ .tabbar a svg{width:22px;height:22px;color:var(--blue)}
+ .tabbar a[aria-current=page]{background:var(--blue);color:#fff}.tabbar a[aria-current=page] svg{color:#fff}}
+/* lab */
+.lab{display:grid;gap:16px}@media(min-width:900px){.lab{grid-template-columns:360px minmax(0,1fr);align-items:start}}
+#eq{display:block;width:100%;height:220px}
+.hist{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:10px;border-bottom:.5px solid var(--sep)}
+.hist div{flex:1;border-radius:3px 3px 0 0;min-height:1px}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:4px}
+.verdict{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--fill2);font-size:15px;line-height:1.4}
+.verdict b{display:block;margin-bottom:2px}
+.btns{display:grid;gap:10px;margin-top:16px}
+.big.alt{background:var(--card);color:var(--blue)}
+.file{font-size:15px;padding:10px 0}
 [hidden]{display:none!important}
 .pal{position:absolute;width:0;height:0;overflow:hidden}
+
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translate(-50%,-150%);background:var(--card);color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.18);border-radius:14px;padding:12px 16px;font-size:15px;max-width:min(92vw,480px);z-index:30;transition:transform .3s,opacity .3s;opacity:0}
+.toast.on{transform:translate(-50%,0);opacity:1}.toast.err{color:var(--red)}
+.alert{margin-top:12px;background:light-dark(#fdecea,#3a1512);color:var(--red);border-radius:12px;padding:12px 14px;font-size:15px;font-weight:600}
+.alert button{display:block;margin-top:8px;color:var(--blue);font-weight:600}
+.pill-badge.live{color:#fff;background:var(--rpill)}.pill-badge.demo{color:var(--ink2);background:var(--fill)}
+a.row{text-decoration:none;color:var(--blue)}
 </style></head><body>
-<header class="band"><div class="wrap"><h1>Crypto day-trade desk</h1><div class="seg" style="align-items:center;gap:12px"><p id="clock">Connecting to Coinbase…</p><button id="logout" hidden style="background:transparent;color:#fff;border-color:#fff">Sign out</button></div></div></header>
-<div id="mode"></div>
-<main class="band"><div class="wrap stack">
-<div class="desk">
- <div class="panel">
-  <div class="row"><div class="seg" id="coins"></div><div><span class="px" id="px">—</span> <span class="small" id="spread"></span></div></div>
-  <canvas id="cv" style="margin-top:10px" aria-label="One-minute candles from Coinbase, last three hours"></canvas>
-  <p class="small">One-minute candles from Coinbase, last three hours.</p>
- </div>
- <div class="panel stack">
-  <h3>Order ticket</h3>
-  <div class="kv"><span>Cash available</span><b id="cash">—</b></div>
-  <div class="kv"><span>Your Coinbase fee per fill</span><span id="fee">—</span></div>
-  <div class="kv"><span>Today's realised P&amp;L</span><b id="today">—</b></div>
-  <div class="g2">
-   <div><label for="usd">Amount, USD</label><input id="usd" type="number" min="1" step="1" value="20"></div>
-   <div><label for="stop">Stop-loss %</label><input id="stop" type="number" min="0.3" max="20" step="0.1" value="2"></div>
-   <div><label for="tp">Take-profit %</label><input id="tp" type="number" min="0.5" max="50" step="0.1" value="4"></div>
+<div class="toast" id="toast" role="status"></div>
+<nav class="tabbar" aria-label="Sections">
+ <div class="brand"><span class="ic" style="width:30px;height:30px;font-size:12px;background:linear-gradient(135deg,#007aff,#34c759)">D</span>Daytrade</div>
+ <a href="#trade" data-v="trade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Trade</a>
+ <a href="#portfolio" data-v="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Portfolio</a>
+ <a href="#account" data-v="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</a>
+</nav>
+<main class="app">
+ <section data-view="trade">
+  <div class="head"><div><h1>Markets</h1><p class="sub" id="sub">Connecting to Coinbase…</p></div><span class="pill-badge" id="mode">…</span></div>
+  <div class="tv">
+   <div><div class="group" id="coins"><p class="empty">Loading markets…</p></div><p class="note" id="modenote"></p></div>
+   <div class="detail">
+    <div class="dh"><span class="ic" id="dic">·</span><div class="nm"><b id="dname">—</b><span id="dpair"></span></div></div>
+    <div class="price"><b id="dpx">—</b><span id="dchg"></span><em id="dwhen"></em></div>
+    <canvas id="cv" aria-label="Price chart from Coinbase. Move across it to see earlier prices."></canvas>
+    <div class="ctl">
+     <div class="seg" id="ranges" role="group" aria-label="Chart range"><button data-r="30">30m</button><button data-r="60" aria-pressed="true">1H</button><button data-r="180">3H</button></div>
+     <div class="seg" id="kinds" role="group" aria-label="Chart type"><button data-k="line" aria-pressed="true">Line</button><button data-k="candle">Candles</button></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="posarea"></div>
+    <div class="cta" id="cta"></div>
+   </div>
   </div>
-  <p class="small" id="limits"></p>
-  <button class="buy wide" id="prev">Preview buy</button>
-  <div class="confirm stack" id="conf" hidden>
-   <div id="confbody"></div>
-   <div class="seg"><button class="buy" id="place">Place order</button><button id="cancel">Cancel</button></div>
+ </section>
+ <section data-view="portfolio" hidden>
+  <div class="head"><h1>Portfolio</h1></div>
+  <div class="hero"><span>Cash available</span><b id="pcash">—</b><span id="ptoday"></span></div>
+  <p class="gt">Open positions</p><div class="group" id="ppos"></div>
+  <p class="gt">Coinbase balances</p><div class="group" id="pbal"></div>
+  <p class="gt">History</p><div class="group" id="phist"></div>
+  <div class="group" style="margin-top:12px"><a class="row" href="/trades.csv">Download all trades (CSV)</a></div>
+  <p class="gf">Keep this for your records and taxes.</p>
+ </section>
+ <section data-view="account" hidden>
+  <div class="head"><h1>Account</h1></div>
+  <div class="two-col">
+   <div>
+    <p class="gt">Connection</p>
+    <div class="group">
+     <div class="row"><span class="l">Mode</span><span class="r" id="amode">—</span></div>
+     <div class="row"><span class="l">Fee per fill</span><span class="r" id="afee">—</span></div>
+     <div class="row"><span class="l">Last update</span><span class="r" id="atime">—</span></div>
+    </div>
+    <p class="gt">Safety limits</p>
+    <div class="group">
+     <div class="row"><span class="l">Largest order</span><span class="r" id="amax">—</span></div>
+     <div class="row"><span class="l">Daily loss limit</span><span class="r" id="alim">—</span></div>
+     <div class="row"><span class="l">Realised today</span><span class="r" id="areal">—</span></div>
+    </div>
+    <p class="gf">These limits are set on the server. Change them by running the deploy script again.</p>
+    <div class="group" style="margin-top:22px" id="outg" hidden><button class="row btn red" id="logout">Sign out</button></div>
+   </div>
+   <div>
+    <p class="gt">How orders work</p>
+    <div class="group">
+     <div class="row"><span class="l"><b>Review first.</b> <span class="mute">Coinbase quotes the fee and the app shows your worst case before you confirm.</span></span></div>
+     <div class="row"><span class="l"><b>Protected on Coinbase.</b> <span class="mute">After each buy, a stop-loss and take-profit order is placed on Coinbase. It works even when this app is closed.</span></span></div>
+     <div class="row"><span class="l"><b>Only your trades.</b> <span class="mute">The app never sells coins you held before.</span></span></div>
+    </div>
+    <p class="gf">You are responsible for every trade. This is software, not financial advice.</p>
+   </div>
   </div>
-  <p class="err" id="msg" role="alert"></p>
- </div>
-</div>
-<div class="panel stack"><h3>Open positions</h3><div id="pos"></div></div>
-<div class="panel stack"><h3>Trade journal</h3><p class="small">Every closed trade is kept for your records and taxes. <a href="/trades.csv">Download all trades as CSV</a></p><div id="log"></div></div>
-</div></main>
-<div class="pal" aria-hidden="true"><i id="cUp" style="color:var(--up)"></i><i id="cDn" style="color:var(--dn)"></i><i id="cMute" style="color:var(--mute)"></i><i id="cLine" style="color:var(--line)"></i></div>
+ </section>
+</main>
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shtitle">
+ <div class="grab"></div>
+ <div class="sh"><button id="shx">Cancel</button><h3 id="shtitle">Buy</h3><span class="sp"></span></div>
+ <div id="shbody"></div>
+</section>
+<div class="pal" aria-hidden="true"><i id="cG" style="color:var(--gpill)"></i><i id="cR" style="color:var(--rpill)"></i><i id="cI2" style="color:var(--ink2)"></i><i id="cI3" style="color:var(--ink3)"></i><i id="cC" style="color:var(--card)"></i></div>
 <script>
 {
 const TOKEN='__TOKEN__',AUTH='__AUTH__'==='on';
 const $=s=>document.querySelector(s);
 const nf=(n,d=2)=>Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=n=>(n<0?'−$':'$')+nf(Math.abs(n));
-const sgn=n=>(n>=0?'+':'')+usd(n);
-const cls=n=>n>=0?'upc':'dnc';
+const sgn=n=>(n>=0?'+':'−')+'$'+nf(Math.abs(n));
+const pct=(n,d=2)=>(n>=0?'+':'−')+nf(Math.abs(n*100),d)+'%';
+const cl=n=>n>=0?'up':'dn';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dg=p=>p>1000?2:p>10?3:5;
-let S=null,prod=null,candles=[],busy=false;
-async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify(body)}:{});if(r.status===401&&AUTH){location.href='/login';return}
- const j=await r.json().catch(()=>({error:'Unexpected response ('+r.status+')'}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
-const msg=t=>{$('#msg').textContent=t||''};
-const order=()=>({product:prod,usd:+$('#usd').value,stop_pct:+$('#stop').value,tp_pct:+$('#tp').value});
-
-async function refresh(){try{S=await api('/api/status');if(!prod)prod=S.products[0],loadCandles();render()}catch(e){$('#clock').textContent='Connection problem: '+e.message}}
-async function loadCandles(){try{candles=await api('/api/candles?product='+encodeURIComponent(prod));draw()}catch(e){}}
-function render(){
- const m=$('#mode');m.className=S.mode;
- m.textContent={live:'LIVE TRADING — orders use real money in your Coinbase account.',paper:'Paper trading — real Coinbase prices and fees, but no real orders are sent. Set LIVE_TRADING=true in .env to trade for real.',demo:'Demo — simulated exchange, no Coinbase connection.'}[S.mode];
- $('#clock').textContent='Updated '+S.time;
- $('#coins').innerHTML=S.products.map(p=>`<button data-p="${esc(p)}" aria-pressed="${p===prod}">${esc(p.split('-')[0])}</button>`).join('');
- const q=S.quotes[prod]||{};$('#px').textContent=q.ask?'$'+nf(q.ask,dg(q.ask)):'—';$('#spread').textContent=q.bid?`bid ${nf(q.bid,dg(q.bid))}`:'';
- const quote=prod.split('-')[1];$('#cash').textContent=usd(S.balances[quote]||0)+' '+quote;
- const t=S.fee_tier||{};$('#fee').textContent=nf(S.taker_fee*100,2)+'%'+(t.pricing_tier?` (${t.pricing_tier} tier)`:'');
- const td=$('#today');td.textContent=sgn(S.realized_today);td.className=cls(S.realized_today);
- $('#limits').textContent=`Max ${usd(S.limits.max_order_usd)} per order · trading stops for the day after ${usd(S.limits.daily_loss_limit_usd)} of losses. Change these in .env.`;
- $('#place').textContent=S.mode==='live'?'Place real order':'Place paper order';
- $('#pos').innerHTML=S.positions.length?S.positions.map(p=>`<div class="stack" style="border-top:1px solid var(--line);padding-top:12px">
-  ${p.warning?`<p class="warn">${esc(p.warning)}</p>`:''}
-  <div class="row"><b>${esc(p.product)}${p.paper?' · paper':''}</b><span class="${cls(p.unrealized||0)}">${p.status==='pending'?'Confirming fill…':'Open P&L after exit fee '+sgn(p.unrealized||0)}</span></div>
-  ${p.status==='pending'?'':`<div class="g2 small"><span>Size ${nf(p.size,8)}</span><span>Entry ${usd(p.entry)}</span><span>Stop ${usd(p.stop)}</span><span>Target ${usd(p.tp)}</span><span>${p.paper?'Stop and target watched by this app':p.bracket_id?'Stop and target live on Coinbase':'Not protected'}</span></div>`}
-  <div class="seg"><button class="sell" data-close="${esc(p.product)}">Sell now</button>${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div></div>`).join(''):'<p class="small">No open positions.</p>';
- $('#log').innerHTML=S.trades.length?`<div class="scroll"><table><thead><tr><th>Closed</th><th>Coin</th><th>Entry</th><th>Exit</th><th>Fees</th><th>Net P&amp;L</th><th>Reason</th></tr></thead><tbody>${S.trades.map(t=>`<tr><td>${esc(t.closed)}${t.paper?' · paper':''}</td><td>${esc(t.product)}</td><td>${usd(t.entry)}</td><td>${usd(t.exit)}</td><td>${usd(t.fees)}</td><td class="${cls(t.pnl)}">${sgn(t.pnl)}</td><td>${esc(t.reason)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No closed trades yet.</p>';
- draw()}
-
+const pdg=p=>p>=10?2:p>=1?3:5;
 const col=id=>getComputedStyle(document.getElementById(id)).color;
-const cv=$('#cv');
-function draw(){const W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;if(!W||!candles.length)return;cv.width=W*r;cv.height=H*r;const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);
- const C={up:col('cUp'),dn:col('cDn'),mute:col('cMute'),line:col('cLine')},R=80,n=Math.min(candles.length,Math.floor((W-R)/6)),vis=candles.slice(-n);
- const pos=S&&S.positions.find(p=>p.product===prod&&p.status!=='pending');let lo=Math.min(...vis.map(c=>c.l)),hi=Math.max(...vis.map(c=>c.h));
- if(pos){lo=Math.min(lo,pos.stop);hi=Math.max(hi,pos.tp)}const pd=(hi-lo)*.06||1;lo-=pd;hi+=pd;
- const y=v=>8+(hi-v)/(hi-lo)*(H-16),cw=(W-R)/n;g.font='13px system-ui,sans-serif';g.textBaseline='middle';
- for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g.strokeStyle=C.line;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillStyle=C.mute;g.fillText(nf(v,dg(v)>2?dg(v):0),W-R+6,y(v))}
- vis.forEach((c,i)=>{const x=i*cw+cw/2;g.strokeStyle=g.fillStyle=c.c>=c.o?C.up:C.dn;g.beginPath();g.moveTo(x,y(c.h));g.lineTo(x,y(c.l));g.stroke();g.fillRect(x-Math.max(1,cw*.3),y(Math.max(c.o,c.c)),Math.max(1,cw*.6),Math.max(1,Math.abs(y(c.o)-y(c.c))))});
- if(pos)[[pos.entry,C.mute,'Entry'],[pos.stop,C.dn,'Stop'],[pos.tp,C.up,'Target']].forEach(([v,c,l])=>{g.setLineDash([5,4]);g.strokeStyle=c;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.setLineDash([]);g.fillStyle=c;g.fillText(l,6,y(v)-9)})}
-const ro=new ResizeObserver(draw);ro.observe(cv);
+const NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'},ICS=['BTC','ETH','SOL'];
+const base=p=>p.split('-')[0],name=p=>NAMES[base(p)]||base(p),icc=p=>ICS.includes(base(p))?base(p):'';
+let S=null,C={},prod=null,range=60,kind='line',scrub=null,sheet=null,preview=null,busy=false;
+const ORD={usd:{v:20,min:1,max:50,st:5,f:v=>'$'+nf(v,0)},stop:{v:2,min:.5,max:20,st:.5,f:v=>v+'%'},tp:{v:4,min:.5,max:50,st:.5,f:v=>v+'%'}};
+try{const s=JSON.parse(localStorage.getItem('live-ord'));if(s)for(const k in ORD)if(typeof s[k]==='number')ORD[k].v=s[k]}catch(e){}
+const saveOrd=()=>{try{const o={};for(const k in ORD)o[k]=ORD[k].v;localStorage.setItem('live-ord',JSON.stringify(o))}catch(e){}};
+let tt=0;function toast(t,err){const e=$('#toast');e.textContent=t;e.className='toast on'+(err?' err':'');clearTimeout(tt);tt=setTimeout(()=>e.className='toast',4500)}
+async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify(body)}:{});
+ if(r.status===401&&AUTH){location.href='/login';throw new Error('Signed out')}
+ const j=await r.json().catch(()=>({error:'Unexpected response ('+r.status+')'}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 
-$('#coins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;prod=b.dataset.p;candles=[];$('#conf').hidden=true;render();loadCandles()});
-$('#prev').addEventListener('click',async()=>{msg('');try{const p=await api('/api/preview',order());
- $('#confbody').innerHTML=`<p><b>${p.live?'Real order':'Paper order'}: buy ${esc(prod)} for ${usd(p.usd)}</b></p>
- <div class="kv"><span>About</span><span>${nf(p.size,8)} at ~${usd(p.price)}</span></div>
- <div class="kv"><span>Coinbase fee</span><span>${usd(p.fee)}</span></div>
- <div class="kv"><span>Stop / target</span><span>${usd(p.stop)} / ${usd(p.tp)}</span></div>
- <div class="kv"><span>If stopped out, you lose about</span><b class="dnc">${usd(p.max_loss)}</b></div>
- <div class="kv"><span>If target hits, you make about</span><b class="upc">${usd(p.target_gain)}</b></div>
- <div class="kv"><span>Price needed just to break even</span><span>${usd(p.breakeven)}</span></div>
- ${(p.warnings||[]).map(w=>`<p class="small">${esc(w)}</p>`).join('')}<p class="small">Fast markets can fill the stop below its price.</p>`;
- $('#conf').hidden=false}catch(e){msg(e.message)}});
-$('#cancel').addEventListener('click',()=>{$('#conf').hidden=true});
-$('#place').addEventListener('click',async e=>{if(busy)return;busy=true;e.target.disabled=true;msg('');try{await api('/api/buy',order());$('#conf').hidden=true}catch(err){msg(err.message)}busy=false;e.target.disabled=false;refresh()});
-$('#pos').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||busy)return;busy=true;b.disabled=true;msg('');
- try{if(b.dataset.close)await api('/api/close',{product:b.dataset.close});else await api('/api/protect',{product:b.dataset.protect})}catch(err){msg(err.message)}busy=false;refresh()});
-['usd','stop','tp'].forEach(id=>{const el=$('#'+id);const v=localStorage.getItem('live-'+id);if(v)el.value=v;el.addEventListener('change',()=>{localStorage.setItem('live-'+id,el.value);$('#conf').hidden=true})});
-if(AUTH){$('#logout').hidden=false;$('#logout').addEventListener('click',async()=>{try{await api('/logout',{})}catch(e){}location.href='/login'})}
-refresh();setInterval(()=>{if(!document.hidden)refresh()},3000);setInterval(()=>{if(!document.hidden&&prod)loadCandles()},20000);
+async function refresh(){try{S=await api('/api/status');if(!prod)prod=S.products[0];ORD.usd.max=S.limits.max_order_usd;if(ORD.usd.v>ORD.usd.max)ORD.usd.v=ORD.usd.max;render(true)}catch(e){$('#sub').textContent='Connection problem: '+e.message}}
+let lastAll=0;async function loadCandles(all){const list=all?S.products:[prod];for(const p of list){try{C[p]=await api('/api/candles?product='+encodeURIComponent(p))}catch(e){}}render()}
+const mid=p=>{const q=S.quotes[p]||{};return q.bid&&q.ask?(q.bid+q.ask)/2:q.ask||q.bid||0};
+const ch1h=p=>{const c=C[p];if(!c||c.length<2)return null;const o=c[Math.max(0,c.length-60)].o;return mid(p)/o-1};
+
+const cv=$('#cv');
+function draw(){const W=cv.clientWidth,H=cv.clientHeight,r=window.devicePixelRatio||1;if(!W||$('[data-view=trade]').hidden)return;
+ if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
+ const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+ const all=C[prod];if(!all||all.length<2)return;const vis=all.slice(-range).map(c=>({...c}));const n=vis.length,price=mid(prod)||vis.at(-1).c;vis[n-1].c=price;
+ const B=22,T=10,R=6,G=col('cG'),Rd=col('cR'),I2=col('cI2'),I3=col('cI3');
+ let lo=Infinity,hi=-Infinity;for(const c of vis){lo=Math.min(lo,kind==='line'?c.c:c.l);hi=Math.max(hi,kind==='line'?c.c:c.h)}
+ const p=S.positions.find(x=>x.product===prod&&x.status!=='pending');if(p)for(const v of [p.entry,p.stop,p.tp])if(v){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+ const x=i=>R+i/(n-1)*(W-R*2),y=v=>T+(hi-v)/(hi-lo)*(H-T-B),lc=price>=vis[0].o?G:Rd;
+ g.font='12px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif';g.fillStyle=I2;g.textAlign='center';g.textBaseline='middle';
+ const every=n<=60?15:60;for(let i=n-1;i>=0;i-=every){if(i<8)break;if(x(i)>W-30)continue;g.fillText(new Date(vis[i].t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),x(i),H-B/2+2)}
+ g.setLineDash([2,4]);g.strokeStyle=I3;g.lineWidth=1;g.beginPath();g.moveTo(0,y(vis[0].o));g.lineTo(W,y(vis[0].o));g.stroke();g.setLineDash([]);
+ if(kind==='line'){g.beginPath();vis.forEach((c,i)=>i?g.lineTo(x(i),y(c.c)):g.moveTo(x(i),y(c.c)));g.strokeStyle=lc;g.lineWidth=2;g.lineJoin='round';g.stroke();
+  g.lineTo(x(n-1),H-B);g.lineTo(x(0),H-B);g.closePath();const gr=g.createLinearGradient(0,T,0,H-B);gr.addColorStop(0,lc.replace('rgb(','rgba(').replace(')',',.22)'));gr.addColorStop(1,lc.replace('rgb(','rgba(').replace(')',',0)'));g.fillStyle=gr;g.fill();
+  g.beginPath();g.arc(x(n-1),y(price),4,0,7);g.fillStyle=lc;g.fill()}
+ else{const cw=(W-R*2)/n,bw=Math.max(1.5,cw*.62);vis.forEach((c,i)=>{const xx=x(i),u=c.c>=c.o;g.strokeStyle=g.fillStyle=u?G:Rd;g.lineWidth=1;g.beginPath();g.moveTo(xx,y(c.h));g.lineTo(xx,y(c.l));g.stroke();g.fillRect(xx-bw/2,y(Math.max(c.o,c.c)),bw,Math.max(1,Math.abs(y(c.o)-y(c.c))))})}
+ if(p){g.textAlign='right';g.font='600 12px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif';[[p.entry,I2,'Bought'],[p.stop,Rd,'Stop'],[p.tp,G,'Target']].forEach(([v,c,l])=>{if(!v)return;const yy=y(v);g.setLineDash([5,4]);g.strokeStyle=c;g.lineWidth=1;g.beginPath();g.moveTo(0,yy);g.lineTo(W,yy);g.stroke();g.setLineDash([]);g.fillStyle=c;g.fillText(l,W-4,yy-9)});g.textAlign='center'}
+ if(scrub!=null){const i=Math.min(n-1,Math.max(0,Math.round((scrub-R)/(W-R*2)*(n-1)))),c=vis[i];g.strokeStyle=I2;g.lineWidth=1;g.beginPath();g.moveTo(x(i),T);g.lineTo(x(i),H-B);g.stroke();
+  g.beginPath();g.arc(x(i),y(c.c),5,0,7);g.fillStyle=lc;g.fill();g.strokeStyle=col('cC');g.lineWidth=2;g.stroke();
+  $('#dpx').textContent=nf(c.c,pdg(c.c));const chg=c.c/vis[0].o-1,de=$('#dchg');de.textContent=sgn(c.c-vis[0].o)+' ('+pct(chg)+')';de.className=cl(chg);$('#dwhen').textContent=new Date(c.t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}}
+const cro=new ResizeObserver(draw);cro.observe(cv);
+const setScrub=e=>{const b=cv.getBoundingClientRect();scrub=e.clientX-b.left;draw()};
+cv.addEventListener('pointermove',setScrub);cv.addEventListener('pointerdown',setScrub);
+cv.addEventListener('pointerleave',()=>{scrub=null;render()});cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'){scrub=null;render()}});
+function spark(p){const c=C[p];if(!c||c.length<2)return'<svg width="64" height="30"></svg>';const v=c.slice(-60).map(k=>k.c),lo=Math.min(...v),hi=Math.max(...v),W=64,H=30,up=mid(p)>=v[0];
+ const d=v.map((q,i)=>(i?'L':'M')+(i/(v.length-1)*W).toFixed(1)+' '+(2+(hi-q)/(hi-lo||1)*(H-4)).toFixed(1)).join(''),by=(2+(hi-v[0])/(hi-lo||1)*(H-4)).toFixed(1);
+ return`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${by}" y2="${by}" stroke="var(--ink3)" stroke-dasharray="1.5 2.5"/><path d="${d}" fill="none" stroke="${up?'var(--gpill)':'var(--rpill)'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`}
+
+const stepper=k=>`<div class="step" data-k="${k}"><button data-d="-1" aria-label="Lower">−</button><b>${ORD[k].f(ORD[k].v)}</b><button data-d="1" aria-label="Raise">+</button></div>`;
+const rowsHtml=a=>a.map(r=>`<div class="row"><span class="l">${r[0]}</span><span class="r">${r[1]}</span></div>`).join('');
+function openSheet(type,p){sheet=type;preview=null;const live=S.mode==='live';
+ if(type==='buy'){$('#shtitle').textContent='Buy '+name(prod);$('#shbody').innerHTML=`<p class="gt">Order</p><div class="group">
+  <div class="row"><span class="l">Amount<br><span class="mute" style="font-size:13px">Up to ${usd(S.limits.max_order_usd)}</span></span>${stepper('usd')}</div>
+  <div class="row"><span class="l">Stop-loss</span>${stepper('stop')}</div><div class="row"><span class="l">Take-profit</span>${stepper('tp')}</div></div>
+  <p class="gt">Summary</p><div class="group" id="sumg"><p class="empty">Tap Review to get Coinbase’s quote.</p></div>
+  <p class="gf">${live?'This places a real market order with real money.':'Paper order: nothing is sent to Coinbase.'} The stop-loss and take-profit protect the trade automatically. Fast markets can fill the stop below its price.</p>
+  <div class="cta"><button class="big" id="reviewb">Review order</button></div>`}
+ else{const q=S.positions.find(x=>x.product===p);$('#shtitle').textContent='Sell '+name(p);
+  $('#shbody').innerHTML=`<div class="group">${rowsHtml([['Amount',nf(q.size,8)+' '+esc(base(p))],['Bought at',nf(q.entry,pdg(q.entry))],['Price now',nf(S.quotes[p]?.bid||0,pdg(q.entry))],['Profit or loss after fee','<span class="'+cl(q.unrealized||0)+'">'+sgn(q.unrealized||0)+'</span>']])}</div>
+  <p class="gf">${q.paper?'Paper position.':'Cancels the protective order on Coinbase, then sells at market.'}</p><div class="cta"><button class="big r" id="sellconf" data-p="${esc(p)}">Sell at market</button></div>`}
+ $('#scrim').classList.add('on');$('#sheet').classList.add('on');$('#sheet').scrollTop=0}
+function closeSheet(){sheet=null;preview=null;$('#scrim').classList.remove('on');$('#sheet').classList.remove('on')}
+const order=()=>({product:prod,usd:ORD.usd.v,stop_pct:ORD.stop.v,tp_pct:ORD.tp.v});
+async function review(){if(busy)return;busy=true;const b=$('#reviewb');b.disabled=true;b.textContent='Getting quote…';
+ try{const p=await api('/api/preview',order());preview=p;const d=pdg(p.price);
+  $('#sumg').innerHTML=rowsHtml([['Price',nf(p.price,d)],['You get about',nf(p.size,8)+' '+esc(base(prod))],['Coinbase fee',usd(p.fee)],['Total','<b>'+usd(p.usd)+'</b>'],['If stop hits','<span class="dn">'+sgn(-p.max_loss)+'</span>'],['If target hits','<span class="up">'+sgn(p.target_gain)+'</span>'],['Break-even price',nf(p.breakeven,d)]])+(p.warnings||[]).map(w=>`<div class="row mute">${esc(w)}</div>`).join('');
+  b.className='big g';b.id='placeb';b.textContent=(p.live?'Buy ':'Paper buy ')+usd(p.usd)+' of '+base(prod)}
+ catch(e){toast(e.message,true);b.textContent='Review order'}busy=false;b.disabled=false}
+async function place(){if(busy||!preview)return;busy=true;const b=$('#placeb');b.disabled=true;b.textContent='Placing order…';
+ try{await api('/api/buy',order());closeSheet();toast(S.mode==='live'?'Order filled. Stop-loss and target are set on Coinbase.':'Paper order placed.')}catch(e){toast(e.message,true);b.disabled=false;b.textContent='Try again'}busy=false;refresh()}
+async function sell(p,btn){if(busy)return;busy=true;btn.disabled=true;btn.textContent='Selling…';
+ try{const r=await api('/api/close',{product:p});closeSheet();toast(r.note||'Sold.')}catch(e){toast(e.message,true);btn.disabled=false;btn.textContent='Sell at market'}busy=false;refresh()}
+document.addEventListener('click',async e=>{const sb=e.target.closest('.step button');if(sb){const k=sb.parentElement.dataset.k,o=ORD[k];o.v=Math.round(Math.min(o.max,Math.max(o.min,o.v+o.st*+sb.dataset.d))*100)/100;saveOrd();sb.parentElement.querySelector('b').textContent=o.f(o.v);
+  if(preview){preview=null;$('#sumg').innerHTML='<p class="empty">Settings changed. Tap Review again.</p>';const b=$('#placeb');if(b){b.id='reviewb';b.className='big';b.textContent='Review order'}}return}
+ if(e.target.closest('#reviewb'))return review();if(e.target.closest('#placeb'))return place();
+ const sc=e.target.closest('#sellconf');if(sc)return sell(sc.dataset.p,sc);
+ const so=e.target.closest('[data-sell]');if(so)return openSheet('sell',so.dataset.sell);
+ if(e.target.closest('#buyb'))return openSheet('buy');
+ const pr=e.target.closest('[data-protect]');if(pr){try{await api('/api/protect',{product:pr.dataset.protect});toast('Protection placed on Coinbase.')}catch(err){toast(err.message,true)}refresh()}});
+$('#shx').addEventListener('click',closeSheet);$('#scrim').addEventListener('click',closeSheet);addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)closeSheet()});
+
+const VIEWS=['trade','portfolio','account'];const view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'trade';
+function show(){const v=view();document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);if(S)render(true)}
+addEventListener('hashchange',show);
+const MODES={live:['Live','live','Live trading: orders use real money in your Coinbase account.'],paper:['Paper','','Paper trading: real Coinbase prices and fees, but no real orders are sent.'],demo:['Demo','demo','Demo: simulated exchange, not connected to Coinbase.']};
+function posCard(p){const pl=p.unrealized||0,d=pdg(p.entry||1);return`${p.warning?`<div class="alert">${esc(p.warning)}${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div>`:''}<div class="poscard"><div class="top"><span class="mute">Your ${esc(name(p.product))}${p.paper?' · paper':''}</span><b class="${cl(pl)}">${p.status==='pending'?'Confirming…':sgn(pl)}</b></div>
+ ${p.status==='pending'?'':`<div class="kv"><span>Amount</span><span>${nf(p.size,8)} ${esc(base(p.product))}</span></div><div class="kv"><span>Bought at</span><span>${nf(p.entry,d)}</span></div><div class="kv"><span>Stop · target</span><span><span class="dn">${nf(p.stop,d)}</span> · <span class="up">${nf(p.tp,d)}</span></span></div><div class="kv"><span>Protection</span><span>${p.paper?'Watched by this app':p.bracket_id?'Live on Coinbase':'<span class="dn">Not protected</span>'}</span></div>`}</div>`}
+function render(full){if(!S)return;const v=view(),m=MODES[S.mode],quote=(prod||'-USD').split('-')[1],cash=S.balances[quote]||0;
+ const me=$('#mode');me.textContent=m[0];me.className='pill-badge '+m[1];
+ if(v==='trade'){$('#sub').textContent=`Cash ${usd(cash)} · today ${sgn(S.realized_today)}`;$('#modenote').textContent=m[2]+' Fee per fill: '+nf(S.taker_fee*100,2)+'%.';
+  $('#coins').innerHTML=S.products.map(p=>{const c=ch1h(p),pr=mid(p);return`<button class="coin" data-c="${esc(p)}" aria-pressed="${p===prod}"><span class="ic ${icc(p)}" style="${icc(p)?'':'background:var(--blue)'}">${esc(base(p)[0])}</span><span class="nm"><b>${esc(name(p))}</b><span>${esc(p)}</span></span>${spark(p)}<span class="pr"><b>${pr?nf(pr,pdg(pr)):'—'}</b>${c==null?'':`<span class="chg ${c>=0?'u':'d'}">${pct(c)}</span>`}</span></button>`}).join('');
+  const q=S.quotes[prod]||{},pr=mid(prod),d=pdg(pr||1),cs=(C[prod]||[]).slice(-range);const o=cs.length?cs[0].o:pr;let hi=-Infinity,lo=Infinity;cs.forEach(c=>{hi=Math.max(hi,c.h);lo=Math.min(lo,c.l)});
+  const ic=$('#dic');ic.className='ic '+icc(prod);ic.style.background=icc(prod)?'':'var(--blue)';ic.textContent=base(prod)[0];$('#dname').textContent=name(prod);$('#dpair').textContent=prod;
+  if(scrub==null){$('#dpx').textContent=pr?nf(pr,d):'—';const chg=o?pr/o-1:0,de=$('#dchg');de.textContent=o?sgn(pr-o)+' ('+pct(chg)+')':'';de.className=cl(chg);$('#dwhen').textContent={30:'Past 30 minutes',60:'Past hour',180:'Past 3 hours'}[range]}
+  $('#stats').innerHTML=[['Bid',q.bid?nf(q.bid,d):'—'],['Ask',q.ask?nf(q.ask,d):'—'],['Fee',nf(S.taker_fee*100,2)+'%'],['High',isFinite(hi)?nf(hi,d):'—'],['Low',isFinite(lo)?nf(lo,d):'—'],['Cash',usd(cash)]].map(r=>`<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  const p=S.positions.find(x=>x.product===prod);$('#posarea').innerHTML=p?posCard(p):'';
+  $('#cta').innerHTML=p?(p.status==='pending'?'':`<button class="big r" data-sell="${esc(prod)}">Sell ${esc(name(prod))}</button>`):`<button class="big g" id="buyb">Buy ${esc(name(prod))}</button>`;draw()}
+ if(v==='portfolio'&&full){$('#pcash').textContent=usd(cash);$('#ptoday').innerHTML=`Realised today <span class="${cl(S.realized_today)}">${sgn(S.realized_today)}</span>`;
+  $('#ppos').innerHTML=S.positions.length?S.positions.map(p=>`<div style="padding:4px 12px 12px">${posCard(p)}${p.status==='pending'?'':`<div class="cta"><button class="big r" data-sell="${esc(p.product)}">Sell ${esc(name(p.product))}</button></div>`}</div>`).join(''):'<p class="empty">No open positions.</p>';
+  const bal=Object.entries(S.balances).sort((a,b)=>b[1]-a[1]);$('#pbal').innerHTML=bal.length?bal.map(([c,v])=>`<div class="row"><span class="l">${esc(c)}</span><span class="r">${nf(v,c==='USD'||c==='USDC'?2:8)}</span></div>`).join(''):'<p class="empty">No balances.</p>';
+  $('#phist').innerHTML=S.trades.length?S.trades.map(t=>`<div class="hrow"><span class="ic ${icc(t.product)}" style="${icc(t.product)?'':'background:var(--blue)'}">${esc(base(t.product)[0])}</span><span class="m"><b>${esc(name(t.product))}${t.paper?' · paper':''}</b><span>${esc(t.reason)} · ${esc(t.closed)}</span></span><span class="v"><b class="${cl(t.pnl)}">${sgn(t.pnl)}</b><span>fees ${usd(t.fees)}</span></span></div>`).join(''):'<p class="empty">Closed trades appear here.</p>'}
+ if(v==='account'){$('#amode').textContent=m[0];const t=S.fee_tier||{};$('#afee').textContent=nf(S.taker_fee*100,2)+'%'+(t.pricing_tier?' · '+t.pricing_tier:'');$('#atime').textContent=S.time;
+  $('#amax').textContent=usd(S.limits.max_order_usd);$('#alim').textContent=usd(S.limits.daily_loss_limit_usd);const re=$('#areal');re.textContent=sgn(S.realized_today);re.className='r '+cl(S.realized_today);$('#outg').hidden=!AUTH}}
+
+$('#coins').addEventListener('click',e=>{const b=e.target.closest('.coin');if(!b)return;prod=b.dataset.c;render(true);if(!C[prod])loadCandles(false)});
+$('#ranges').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.r;$('#ranges').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('#kinds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;$('#kinds').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('#logout').addEventListener('click',async()=>{try{await api('/logout',{})}catch(e){}location.href='/login'});
+show();refresh().then(()=>loadCandles(true));
+setInterval(()=>{if(!document.hidden)refresh()},3000);
+setInterval(()=>{if(!document.hidden&&S){const all=Date.now()-lastAll>60000;if(all)lastAll=Date.now();loadCandles(all)}},20000);
 }
 </script>
 </body></html>

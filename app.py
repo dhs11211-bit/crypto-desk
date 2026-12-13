@@ -519,13 +519,22 @@ def check_code(code):
     return False
 
 
-LOGIN_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign in · Crypto day-trade desk</title><style>:root{color-scheme:light dark}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:light-dark(#eef2ff,#0a0d18);color:light-dark(#0b0d12,#e9ecf6);display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
-form{background:light-dark(#fff,#0f1529);border-top:6px solid #1240e0;padding:24px;border-radius:6px;width:min(360px,100%)}h1{font-size:24px;margin:0 0 16px}label{display:block;font-size:14px;margin-top:12px}
-input{font:16px system-ui;width:100%;box-sizing:border-box;min-height:44px;padding:0 10px;margin-top:4px;border:1px solid #9aa3bd;border-radius:5px;background:inherit;color:inherit}
-button{margin-top:18px;width:100%;min-height:44px;font:600 16px system-ui;background:#1240e0;color:#fff;border:0;border-radius:5px;cursor:pointer}p{color:#d1281e;font-weight:600;margin:12px 0 0}</style></head>
-<body><form method="post" action="/login"><h1>Crypto day-trade desk</h1><label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
-<label for="code">6-digit code from your authenticator app</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+PUBLIC_PATHS = ("/login", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png")
+
+LOGIN_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sign in · Daytrade</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Daytrade">
+<link rel="apple-touch-icon" href="/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">
+<style>:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink2:light-dark(rgba(60,60,67,.62),rgba(235,235,245,.62));--sep:light-dark(rgba(60,60,67,.16),rgba(84,84,88,.55))}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bg);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+form{width:min(380px,100%);text-align:center}.logo{width:76px;height:76px;border-radius:18px;margin:0 auto 18px;display:block}
+h1{font:700 28px/1.1 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;margin:0 0 6px}p.s{color:var(--ink2);margin:0 0 24px;font-size:15px}
+.g{background:var(--card);border-radius:12px;overflow:hidden;text-align:left}.g label{display:block;padding:0 16px;position:relative}.g label+label::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+input{font:inherit;width:100%;min-height:50px;border:0;background:transparent;color:inherit;outline:none}
+button{margin-top:22px;width:100%;min-height:52px;border:0;border-radius:14px;background:light-dark(#007aff,#0a84ff);color:#fff;font:600 17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:pointer}
+p.e{color:light-dark(#d92d20,#ff453a);font-weight:600;margin:16px 0 0;font-size:15px}</style></head>
+<body><form method="post" action="/login"><img class="logo" src="/icon-180.png" alt=""><h1>Daytrade</h1><p class="s">Sign in to your trading desk</p>
+<div class="g"><label><input name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus aria-label="Password"></label>
+<label><input name="code" inputmode="numeric" placeholder="6-digit code from your authenticator" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-label="6-digit code"></label></div>
 <button>Sign in</button>__MSG__</form></body></html>"""
 
 
@@ -542,7 +551,7 @@ if AUTH:
 @app.before_request
 def guard():
     if AUTH:
-        if request.path in ("/login", "/healthz"):
+        if request.path in PUBLIC_PATHS:
             return None
         if not session.get("ok"):
             if request.path.startswith("/api/") or request.method == "POST":
@@ -565,8 +574,8 @@ def headers(resp):
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
-    resp.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
-    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    resp.headers.setdefault("Cache-Control", "no-store")
     if CLOUD:
         resp.headers["Strict-Transport-Security"] = "max-age=31536000"
     return resp
@@ -575,6 +584,21 @@ def headers(resp):
 @app.get("/healthz")
 def healthz():
     return "ok"
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return jsonify(name="Daytrade", short_name="Daytrade", start_url="/", display="standalone", background_color="#f2f2f7",
+                   theme_color="#f2f2f7", icons=[{"src": "/icon-180.png", "sizes": "180x180", "type": "image/png"},
+                                                 {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}])
+
+
+@app.get("/icon-<int:size>.png")
+def icon(size):
+    path = HERE / "static" / f"icon-{size}.png"
+    if size not in (180, 512) or not path.exists():
+        abort(404)
+    return Response(path.read_bytes(), mimetype="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/login")
@@ -586,7 +610,7 @@ def login_page():
 def login():
     with LOCK:
         if time.time() < LOGIN["locked_until"]:
-            return LOGIN_HTML.replace("__MSG__", "<p>Too many failed attempts. Try again in 15 minutes.</p>"), 429
+            return LOGIN_HTML.replace("__MSG__", '<p class="e">Too many failed attempts. Try again in 15 minutes.</p>'), 429
         ok_pw = check_password(request.form.get("password", ""), os.getenv("LOGIN_PASSWORD_HASH", ""))
         ok = check_code(request.form.get("code", "")) and ok_pw
         if not ok:
@@ -594,7 +618,7 @@ def login():
             if LOGIN["fails"] >= 5:
                 LOGIN["fails"], LOGIN["locked_until"] = 0, time.time() + 900
             time.sleep(1)
-            return LOGIN_HTML.replace("__MSG__", "<p>Wrong password or code.</p>"), 401
+            return LOGIN_HTML.replace("__MSG__", '<p class="e">Wrong password or code.</p>'), 401
         LOGIN["fails"] = 0
     session.clear()
     session.permanent = True

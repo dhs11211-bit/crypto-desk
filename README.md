@@ -1,6 +1,6 @@
 # Crypto day-trade desk, Coinbase edition
 
-> `practice/index.html` is the practice desk and strategy tester (simulated prices, 0.6% fees). Open it in any browser.
+> `practice/index.html` is the practice app and strategy lab (simulated prices, 0.6% fees). Open it in any browser.
 
 A small app that trades on Coinbase Advanced Trade. Run it on your own computer, or put it online as a
 private website on Google Cloud (see that section). Your API key is never sent anywhere except Coinbase.
@@ -87,6 +87,9 @@ Steps:
 Changing things later: run `bash deploy.sh` again with the settings you want, for example
 `LIVE_TRADING=true MAX_ORDER_USD=50 TIMEZONE=America/New_York bash deploy.sh`.
 Every run keeps your login, key and trades. Lost your login? `bash deploy.sh --reset-login`.
+
+**Put it on your iPhone:** open your site in Safari, tap the Share button, then **Add to Home Screen**. It gets its own icon
+and opens full screen like an app. (On Mac: Safari > File > Add to Dock.)
 
 Good to know for the cloud version:
 - **Don't** turn on an IP allowlist for the Coinbase key: Cloud Run's outgoing address changes.
