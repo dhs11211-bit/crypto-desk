@@ -180,6 +180,12 @@ a.row{text-decoration:none;color:var(--blue)}
      <div class="row"><span class="l">Fee per fill</span><span class="r" id="afee">—</span></div>
      <div class="row"><span class="l">Last update</span><span class="r" id="atime">—</span></div>
     </div>
+    <div id="keyw" hidden>
+     <p class="gt">Coinbase</p>
+     <div class="group"><label class="row btn" for="keyf" id="keyb" style="cursor:pointer">Connect Coinbase API key…</label></div>
+     <input type="file" id="keyf" accept=".json,application/json" hidden>
+     <p class="gf" id="keyt">Pick the <b>cdp_api_key.json</b> file you downloaded from Coinbase. It goes straight from your device to your own Google Cloud Secret Manager.</p>
+    </div>
     <p class="gt">Safety limits</p>
     <div class="group">
      <div class="row"><span class="l">Largest order</span><span class="r" id="amax">—</span></div>
@@ -319,11 +325,18 @@ function render(full){if(!S)return;const v=view(),m=MODES[S.mode],quote=(prod||'
   const bal=Object.entries(S.balances).sort((a,b)=>b[1]-a[1]);$('#pbal').innerHTML=bal.length?bal.map(([c,v])=>`<div class="row"><span class="l">${esc(c)}</span><span class="r">${nf(v,c==='USD'||c==='USDC'?2:8)}</span></div>`).join(''):'<p class="empty">No balances.</p>';
   $('#phist').innerHTML=S.trades.length?S.trades.map(t=>`<div class="hrow"><span class="ic ${icc(t.product)}" style="${icc(t.product)?'':'background:var(--blue)'}">${esc(base(t.product)[0])}</span><span class="m"><b>${esc(name(t.product))}${t.paper?' · paper':''}</b><span>${esc(t.reason)} · ${esc(t.closed)}</span></span><span class="v"><b class="${cl(t.pnl)}">${sgn(t.pnl)}</b><span>fees ${usd(t.fees)}</span></span></div>`).join(''):'<p class="empty">Closed trades appear here.</p>'}
  if(v==='account'){$('#amode').textContent=m[0];const t=S.fee_tier||{};$('#afee').textContent=nf(S.taker_fee*100,2)+'%'+(t.pricing_tier?' · '+t.pricing_tier:'');$('#atime').textContent=S.time;
-  $('#amax').textContent=usd(S.limits.max_order_usd);$('#alim').textContent=usd(S.limits.daily_loss_limit_usd);const re=$('#areal');re.textContent=sgn(S.realized_today);re.className='r '+cl(S.realized_today);$('#outg').hidden=!AUTH}}
+  $('#amax').textContent=usd(S.limits.max_order_usd);$('#alim').textContent=usd(S.limits.daily_loss_limit_usd);const re=$('#areal');re.textContent=sgn(S.realized_today);re.className='r '+cl(S.realized_today);$('#outg').hidden=!AUTH;
+  $('#keyw').hidden=!S.key_upload;if(!keyBusy&&!keyDone)$('#keyb').textContent=S.mode==='demo'?'Connect Coinbase API key…':'Replace Coinbase API key…'}}
 
 $('#coins').addEventListener('click',e=>{const b=e.target.closest('.coin');if(!b)return;prod=b.dataset.c;render(true);if(!C[prod])loadCandles(false)});
 $('#ranges').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.r;$('#ranges').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 $('#kinds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;$('#kinds').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+let keyBusy=false,keyDone=false;
+$('#keyf').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file||keyBusy)return;keyBusy=true;
+ const b=$('#keyb'),t=$('#keyt');b.textContent='Checking key with Coinbase…';
+ try{const text=await file.text();const r=await api('/api/coinbase-key',{key:text});keyDone=true;b.textContent='Coinbase key saved ✓';
+  t.textContent='Coinbase accepted the key (View and Trade, no Transfer). '+usd(r.usd)+' cash available. Paper mode turns on when the site is updated.';toast('Coinbase key saved')}
+ catch(err){b.textContent='Try another file…';t.textContent=err.message;toast(err.message,true)}keyBusy=false});
 $('#logout').addEventListener('click',async()=>{try{await api('/logout',{})}catch(e){}location.href='/login'});
 show();refresh().then(()=>loadCandles(true));
 setInterval(()=>{if(!document.hidden)refresh()},3000);

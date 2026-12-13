@@ -1,7 +1,5 @@
 # Crypto day-trade desk, Coinbase edition
 
-> `practice/index.html` is the practice app and strategy lab (simulated prices, 0.6% fees). Open it in any browser.
-
 A small app that trades on Coinbase Advanced Trade. Run it on your own computer, or put it online as a
 private website on Google Cloud (see that section). Your API key is never sent anywhere except Coinbase.
 
@@ -77,6 +75,9 @@ Steps:
 4. Optional now, or later: upload your Coinbase key file the same way, then move it into the folder:
    `mv ~/cdp_api_key.json ~/live/` (rename it to `cdp_api_key.json` if Coinbase named it differently).
    The script moves it into Secret Manager and deletes the uploaded copy. Without it the site runs in demo mode.
+   Easier: skip this step, and after deploying open the site's **Account** tab > **Connect Coinbase API key** and pick
+   the file. The site checks the key with Coinbase (View and Trade on, Transfer off), saves it in Secret Manager,
+   and you run `bash deploy.sh` once more to switch from demo to paper mode.
 5. Deploy. Use your own time zone; it decides when the daily loss limit resets:
 
        TIMEZONE=America/New_York bash deploy.sh

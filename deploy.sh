@@ -73,11 +73,16 @@ if [[ -f cdp_api_key.json ]]; then
   shred -u cdp_api_key.json 2>/dev/null || rm -f cdp_api_key.json
   echo "Saved to Secret Manager as 'coinbase-key' and deleted the uploaded copy from Cloud Shell."
 fi
-if secret_exists coinbase-key; then
+has_version() { [[ -n "$(gcloud secrets versions list "$1" --filter=state=enabled --limit=1 --format='value(name)' 2>/dev/null)" ]]; }
+if ! secret_exists coinbase-key; then  # an empty slot the site can save your key into (Account tab > Connect Coinbase)
+  gcloud secrets create coinbase-key --replication-policy=automatic >/dev/null
+fi
+if has_version coinbase-key; then
   SECRETS="$SECRETS,COINBASE_KEY_JSON=coinbase-key:latest"
 else
   DEMO=true
   echo "No Coinbase key yet, so the site will run in DEMO mode (simulated exchange)."
+  echo "Add one on the site: Account tab > Connect Coinbase API key. Then run this script again."
 fi
 
 say "Service account with only the access the app needs"
@@ -92,6 +97,8 @@ for s in desk-session-secret desk-password-hash desk-totp-secret coinbase-key; d
     gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
   fi
 done
+# Lets the site save a key you upload in the Account tab. It can add a new key version, but not list or delete others.
+gcloud secrets add-iam-policy-binding coinbase-key --member="serviceAccount:$SA" --role=roles/secretmanager.secretVersionAdder --condition=None >/dev/null
 # Newer projects build source deploys with the default compute service account, which needs this role.
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$PN-compute@developer.gserviceaccount.com" \
   --role=roles/run.builder --condition=None >/dev/null 2>&1 || true
@@ -100,7 +107,7 @@ say "Building and deploying (a few minutes the first time)"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --service-account "$SA" \
   --allow-unauthenticated --max-instances 1 --min-instances 0 --cpu 1 --memory 512Mi --timeout 60 \
   --set-secrets "$SECRETS" \
-  --set-env-vars "^@^AUTH=on@STORE=firestore@DEMO=$DEMO@LIVE_TRADING=$LIVE_TRADING@MAX_ORDER_USD=$MAX_ORDER_USD@DAILY_LOSS_LIMIT_USD=$DAILY_LOSS_LIMIT_USD@ALLOWED_PRODUCTS=$ALLOWED_PRODUCTS@TIMEZONE=$TIMEZONE" \
+  --set-env-vars "^@^AUTH=on@STORE=firestore@DEMO=$DEMO@LIVE_TRADING=$LIVE_TRADING@MAX_ORDER_USD=$MAX_ORDER_USD@DAILY_LOSS_LIMIT_USD=$DAILY_LOSS_LIMIT_USD@ALLOWED_PRODUCTS=$ALLOWED_PRODUCTS@TIMEZONE=$TIMEZONE@KEY_UPLOAD=on" \
   --quiet
 
 URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')

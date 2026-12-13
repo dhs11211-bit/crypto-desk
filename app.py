@@ -680,7 +680,77 @@ def status():
         return jsonify(mode="demo" if DEMO else ("live" if LIVE else "paper"), quotes=q, balances=bal, fee_tier=fee_tier(), taker_fee=fee,
                        positions=positions, trades=STATE["trades"][:50], products=PRODUCTS,
                        limits={"max_order_usd": MAX_ORDER_USD, "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD},
-                       realized_today=round(realized_today(paper), 2), time=now_str())
+                       realized_today=round(realized_today(paper), 2), time=now_str(), key_upload=KEY_UPLOAD)
+
+
+KEY_UPLOAD = env_bool("KEY_UPLOAD")  # deploy.sh turns this on: lets you add your Coinbase key from the Account tab
+KEY_SECRET = os.getenv("KEY_SECRET", "coinbase-key")
+
+
+def http_json(url, headers, body=None):
+    import urllib.request
+
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, headers=headers, method="GET" if data is None else "POST")
+    with urllib.request.urlopen(req, timeout=10) as r:
+        raw = r.read().decode()
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw
+
+
+def gcp_post(url, body):
+    """POST to a Google API as this Cloud Run service's own service account (token from the metadata server)."""
+    meta, mh = "http://metadata.google.internal/computeMetadata/v1/", {"Metadata-Flavor": "Google"}
+    tok = http_json(meta + "instance/service-accounts/default/token", mh)["access_token"]
+    project = os.getenv("GOOGLE_CLOUD_PROJECT") or str(http_json(meta + "project/project-id", mh))
+    return http_json(url.format(project=project), {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}, body)
+
+
+def check_key(text):
+    """Make sure an uploaded cdp_api_key.json is a real key with View + Trade and without Transfer. Returns (summary, error)."""
+    try:
+        k = json.loads(text)
+        if not isinstance(k, dict) or not (k.get("name") or k.get("id")) or not k.get("privateKey"):
+            raise ValueError
+    except ValueError:
+        return None, "That isn't a Coinbase API key file. Pick the cdp_api_key.json file Coinbase gave you."
+    from coinbase.rest import RESTClient
+
+    try:
+        c = RESTClient(key_file=io.StringIO(text), timeout=10)
+        perm = d(c.get_api_key_permissions())
+    except Exception as e:
+        msg = getattr(getattr(e, "response", None), "text", "") or str(e)
+        return None, "Coinbase didn't accept this key (" + msg[:160] + "). Check it has View and Trade, and allows any IP address."
+    if perm.get("can_transfer"):
+        return None, "This key has Transfer turned on. For safety, make a new key with only View and Trade, and upload that one."
+    if not perm.get("can_view") or not perm.get("can_trade"):
+        return None, "This key needs both View and Trade permissions. Make a new key with those two turned on."
+    usd = 0.0
+    try:
+        for a in d(c.get_accounts(limit=250)).get("accounts", []):
+            if a.get("currency") == "USD":
+                usd += f(a.get("available_balance", {}).get("value"))
+    except Exception:
+        pass
+    return {"usd": round(usd, 2), "portfolio": perm.get("portfolio_type", "")}, None
+
+
+@app.post("/api/coinbase-key")
+def upload_key():
+    if not KEY_UPLOAD:
+        abort(404)
+    text = ((request.get_json(force=True) or {}).get("key") or "").strip()
+    if not text or len(text) > 8000:
+        return jsonify(error="Pick the cdp_api_key.json file Coinbase gave you."), 400
+    info, err = check_key(text)
+    if err:
+        return jsonify(error=err), 400
+    gcp_post("https://secretmanager.googleapis.com/v1/projects/{project}/secrets/" + KEY_SECRET + ":addVersion",
+        {"payload": {"data": base64.b64encode(text.encode()).decode()}})
+    return jsonify(ok=True, **info)
 
 
 @app.get("/api/candles")
