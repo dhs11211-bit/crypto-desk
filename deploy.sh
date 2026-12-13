@@ -14,7 +14,7 @@ TIMEZONE="${TIMEZONE:-America/New_York}"
 LIVE_TRADING="${LIVE_TRADING:-false}"
 MAX_ORDER_USD="${MAX_ORDER_USD:-50}"
 DAILY_LOSS_LIMIT_USD="${DAILY_LOSS_LIMIT_USD:-25}"
-ALLOWED_PRODUCTS="${ALLOWED_PRODUCTS:-BTC-USD,ETH-USD,SOL-USD}"
+ALLOWED_PRODUCTS="${ALLOWED_PRODUCTS:-top}"   # "top" = Coinbase's 25 most traded USD coins; or a list like BTC-USD,ETH-USD
 RESET_LOGIN=false
 [[ "${1:-}" == "--reset-login" ]] && RESET_LOGIN=true
 

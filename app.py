@@ -48,7 +48,12 @@ DEMO = env_bool("DEMO")
 LIVE = env_bool("LIVE_TRADING") and not DEMO
 MAX_ORDER_USD = env_float("MAX_ORDER_USD", 50)
 DAILY_LOSS_LIMIT_USD = env_float("DAILY_LOSS_LIMIT_USD", 25)
-PRODUCTS = [p.strip().upper() for p in os.getenv("ALLOWED_PRODUCTS", "BTC-USD,ETH-USD,SOL-USD").replace(";", ",").split(",") if p.strip()]
+_ALLOWED = os.getenv("ALLOWED_PRODUCTS", "BTC-USD,ETH-USD,SOL-USD").strip()
+TOP = _ALLOWED.lower() == "top"  # ALLOWED_PRODUCTS=top: Coinbase's most traded USD coins, refreshed every few minutes
+PRODUCTS = [p.strip().upper() for p in ("BTC-USD,ETH-USD,SOL-USD" if TOP else _ALLOWED).replace(";", ",").split(",") if p.strip()]
+MARKET_SIZE = int(env_float("MARKET_SIZE", 25))
+MIN_VOLUME_USD = env_float("MIN_VOLUME_USD", 2_000_000)  # skip thinly traded coins: wide spreads eat small trades
+STABLES = {"USDT", "USDC", "DAI", "PYUSD", "EURC", "GUSD", "USDS", "FDUSD", "TUSD", "PAX", "RLUSD", "USD1", "EUR", "GBP"}
 PORT = int(os.getenv("PORT", "8787"))
 STATE_FILE = HERE / ("state-demo.json" if DEMO else "state.json")
 TRADES_CSV = HERE / ("trades-demo.csv" if DEMO else "trades.csv")
@@ -155,11 +160,14 @@ class FakeExchange:
 
     def get_public_candles(self, product_id, start, end, granularity):
         self._tick()
-        r, p, out = random.Random(product_id), self.px[product_id], []
-        for i in range(180):  # walk backwards from the current price
+        step = {"ONE_MINUTE": 60, "FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600}.get(granularity, 60)
+        n = max(1, min(350, (int(end) - int(start)) // step))
+        k = math.sqrt(step / 60)
+        r, p, out = random.Random(product_id + str(int(end) // 3600)), self.px[product_id], []
+        for i in range(n):  # walk backwards from the current price
             c = p
-            o = c / math.exp(r.gauss(0, 0.002))
-            out.append({"start": str(int(end) - 60 * i), "open": str(o), "close": str(c), "high": str(max(o, c) * (1 + abs(r.gauss(0, 0.0008)))), "low": str(min(o, c) * (1 - abs(r.gauss(0, 0.0008))))})
+            o = c / math.exp(r.gauss(0, 0.002 * k))
+            out.append({"start": str(int(end) - step * (i + 1)), "open": str(o), "close": str(c), "high": str(max(o, c) * (1 + abs(r.gauss(0, 0.0008 * k)))), "low": str(min(o, c) * (1 - abs(r.gauss(0, 0.0008 * k))))})
             p = o
         return {"candles": out}
 
@@ -331,6 +339,80 @@ def cached(key, ttl, fn):
     return val
 
 
+def all_coins():
+    """Every coin you can buy for USD on Coinbase, most traded first. In demo mode, the simulated coins."""
+    if DEMO:
+        q = {}
+        try:
+            for b in d(client.get_best_bid_ask(product_ids=PRODUCTS)).get("pricebooks", []):
+                q[b["product_id"]] = f(b["bids"][0]["price"]) if b.get("bids") else 0
+        except Exception:
+            pass
+        return [{"id": p, "name": "", "price": q.get(p, 0), "change24": None, "vol24": 0, "new": False} for p in PRODUCTS]
+    if not TOP:
+        return [{"id": p, "name": "", "price": 0, "change24": None, "vol24": 0, "new": False} for p in PRODUCTS]
+
+    def get():
+        rows = []
+        for p in d(client.get_products(product_type="SPOT")).get("products", []):
+            pid, base = p.get("product_id", ""), p.get("base_currency_id", "")
+            if p.get("quote_currency_id") != "USD" or not pid.endswith("-USD") or base in STABLES or p.get("status") != "online":
+                continue
+            if any(p.get(k) for k in ("trading_disabled", "is_disabled", "cancel_only", "limit_only", "post_only", "view_only", "auction_mode")):
+                continue
+            price = f(p.get("price"))
+            vol = f(p.get("approximate_quote_24h_volume")) or f(p.get("volume_24h")) * price
+            rows.append({"id": pid, "name": p.get("base_name", ""), "price": price, "change24": f(p.get("price_percentage_change_24h"), None),
+                         "vol24": round(vol), "new": bool(p.get("new"))})
+        rows.sort(key=lambda x: -x["vol24"])
+        return rows
+
+    hit = _cache.get("coins")
+    try:
+        return cached("coins", 300, get) or (hit[1] if hit else [])
+    except Exception:  # Coinbase hiccup: keep the last good list
+        return hit[1] if hit else [{"id": p, "name": "", "price": 0, "change24": None, "vol24": 0, "new": False} for p in PRODUCTS]
+
+
+def market():
+    """The coins on the Markets screen: ALLOWED_PRODUCTS, or with ALLOWED_PRODUCTS=top the most traded Coinbase USD coins."""
+    coins = all_coins()
+    if not TOP or DEMO:
+        return coins
+    return [c for c in coins if c["vol24"] >= MIN_VOLUME_USD][:MARKET_SIZE] or coins[:MARKET_SIZE]
+
+
+def coin(pid):
+    return next((c for c in all_coins() if c["id"] == pid), None)
+
+
+def tradable():
+    return [c["id"] for c in all_coins()]
+
+
+def visible(extra=None):
+    """Coins to price: the market list, any coin you hold through this app (so you can always sell it), and the one on screen."""
+    ids = [m["id"] for m in market()]
+    more = list(STATE["positions"]) + ([extra] if extra and extra in tradable() else [])
+    return ids + [p for p in dict.fromkeys(more) if p not in ids]
+
+
+def holdings(bal):
+    """Your Coinbase balances with today's dollar value, biggest first."""
+    px = {c["id"].split("-")[0]: c for c in all_coins()}
+    out = []
+    for cur, amt in bal.items():
+        if cur in ("USD", "USDC"):
+            out.append({"cur": cur, "amount": amt, "usd": round(amt, 2), "price": 1, "change24": None})
+        elif cur in px and px[cur]["price"]:
+            out.append({"cur": cur, "amount": amt, "usd": round(amt * px[cur]["price"], 2), "price": px[cur]["price"], "change24": px[cur]["change24"],
+                        "name": px[cur]["name"]})
+        else:
+            out.append({"cur": cur, "amount": amt, "usd": None, "price": None, "change24": None})
+    out.sort(key=lambda h: -(h["usd"] or 0))
+    return out
+
+
 def product(pid):
     return cached("p:" + pid, 3600, lambda: d(client.get_product(product_id=pid)))
 
@@ -365,8 +447,8 @@ def balances():
     return out
 
 
-def quotes():
-    r = d(client.get_best_bid_ask(product_ids=PRODUCTS))
+def quotes(extra=None):
+    r = d(client.get_best_bid_ask(product_ids=visible(extra)))
     q = {}
     for b in r.get("pricebooks", []):
         bid = f(b["bids"][0]["price"]) if b.get("bids") else 0
@@ -466,8 +548,8 @@ def sync_positions(q):
 
 
 def check_buy(pid, usd, stop_pct, tp_pct, paper):
-    if pid not in PRODUCTS:
-        return "That coin isn't in ALLOWED_PRODUCTS."
+    if pid not in tradable():
+        return "That coin can't be bought on Coinbase right now."
     if pid in STATE["positions"]:
         return "You already have a position in this coin. Close it first."
     if not (0.003 <= stop_pct <= 0.2):
@@ -665,7 +747,7 @@ def index():
 @app.get("/api/status")
 def status():
     with LOCK:
-        q = quotes()
+        q = quotes(request.args.get("also"))
         sync_positions(q)
         fee = taker_fee()
         bal = balances()
@@ -678,7 +760,8 @@ def status():
             positions.append(p)
         paper = not LIVE
         return jsonify(mode="demo" if DEMO else ("live" if LIVE else "paper"), quotes=q, balances=bal, fee_tier=fee_tier(), taker_fee=fee,
-                       positions=positions, trades=STATE["trades"][:50], products=PRODUCTS,
+                       positions=positions, trades=STATE["trades"][:50], products=visible(request.args.get("also")),
+                       market={m["id"]: m for m in market()}, holdings=holdings(bal),
                        limits={"max_order_usd": MAX_ORDER_USD, "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD},
                        realized_today=round(realized_today(paper), 2), time=now_str(), key_upload=KEY_UPLOAD)
 
@@ -756,7 +839,7 @@ def upload_key():
 @app.get("/api/candles")
 def candles():
     pid = request.args.get("product", PRODUCTS[0])
-    if pid not in PRODUCTS:
+    if pid not in visible(pid):
         abort(400)
     end = int(time.time())
     r = d(client.get_public_candles(product_id=pid, start=str(end - 180 * 60), end=str(end), granularity="ONE_MINUTE"))
@@ -764,9 +847,46 @@ def candles():
     return jsonify(sorted(cs, key=lambda c: c["t"]))
 
 
+HISTORY = {"FIVE_MINUTE": (300, 14), "FIFTEEN_MINUTE": (900, 30), "ONE_HOUR": (3600, 90)}  # candle seconds, days of history
+
+
+@app.get("/api/history")
+def history():
+    """Real Coinbase candles for the Strategy Lab: up to 90 days, fetched 300 at a time and cached for 10 minutes."""
+    pid, gran = request.args.get("product", ""), request.args.get("granularity", "ONE_HOUR")
+    if pid not in tradable() or gran not in HISTORY:
+        abort(400)
+    sec, days = HISTORY[gran]
+
+    def get():
+        end = int(time.time()) // sec * sec
+        start, out, t = end - days * 86400, {}, end
+        while t > start:
+            s = max(start, t - 300 * sec)
+            for c in d(client.get_public_candles(product_id=pid, start=str(s), end=str(t), granularity=gran)).get("candles", []):
+                out[int(c["start"])] = {"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"])}
+            t = s
+        return sorted(out.values(), key=lambda c: c["t"])
+
+    return jsonify(cached(f"h:{pid}:{gran}", 600, get))
+
+
 def read_order_args():
     b = request.get_json(force=True) or {}
     return b.get("product", ""), round(f(b.get("usd")), 2), f(b.get("stop_pct")) / 100, f(b.get("tp_pct")) / 100
+
+
+def thin_warning(pid):
+    c = coin(pid)
+    if TOP and not DEMO and c and c["vol24"] < MIN_VOLUME_USD:
+        return [f"Thinly traded: only ${c['vol24']:,.0f} changed hands in 24 hours. The price can jump and your stop can fill far below its level."]
+    return []
+
+
+@app.get("/api/coins")
+def coins():
+    """Every Coinbase USD coin, for search and the Discover tab."""
+    return jsonify(coins=all_coins(), min_volume=MIN_VOLUME_USD, top=TOP and not DEMO)
 
 
 @app.post("/api/preview")
@@ -779,14 +899,14 @@ def preview():
         r = d(client.preview_market_order_buy(product_id=pid, quote_size=round_to(usd, product(pid)["quote_increment"])))
         if r.get("errs"):
             return jsonify(error="Coinbase says: " + ", ".join(map(str, r["errs"]))), 400
-        ask = quotes()[pid]["ask"]
+        ask = quotes(pid)[pid]["ask"]
         fee = f(r.get("commission_total"))
         size = f(r.get("base_size")) or (usd - fee) / ask
         stop, tp = ask * (1 - stop_pct), ask * (1 + tp_pct)
         loss = usd - size * stop * (1 - taker_fee())
         gain = size * tp * (1 - taker_fee()) - usd
         return jsonify(usd=usd, fee=fee, size=size, price=ask, stop=stop, tp=tp, max_loss=round(loss, 2), target_gain=round(gain, 2),
-                       breakeven=round(usd / (size * (1 - taker_fee())), 2), live=LIVE, warnings=r.get("warning") or [])
+                       breakeven=round(usd / (size * (1 - taker_fee())), 2), live=LIVE, warnings=(r.get("warning") or []) + thin_warning(pid))
 
 
 @app.post("/api/buy")
@@ -799,7 +919,7 @@ def buy():
             return jsonify(error=err), 400
         pos = {"product": pid, "paper": paper, "opened": now_str(), "stop_pct": stop_pct, "tp_pct": tp_pct}
         if paper:
-            ask = quotes()[pid]["ask"]
+            ask = quotes(pid)[pid]["ask"]
             fee = usd * taker_fee()
             pos.update(size=(usd - fee) / ask, entry=ask, cost=usd, fees=fee, status="open", stop=ask * (1 - stop_pct), tp=ask * (1 + tp_pct))
             STATE["positions"][pid] = pos
@@ -840,7 +960,7 @@ def close():
         if pos.get("status") == "pending":
             return jsonify(error="The buy hasn't confirmed yet. Try again in a few seconds."), 400
         if pos["paper"]:
-            bid = quotes()[pid]["bid"]
+            bid = quotes(pid)[pid]["bid"]
             value = pos["size"] * bid
             fee = value * taker_fee()
             return jsonify(ok=True, trade=record_trade(pos, bid, value - fee, fee, "Manual"))

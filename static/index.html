@@ -37,7 +37,22 @@ select{appearance:none;-webkit-appearance:none;color:var(--ink2);cursor:pointer}
 .row.btn:active{background:var(--fill2)}
 /* trade view */
 .tv{display:grid;gap:16px}
-@media(min-width:900px){.tv{grid-template-columns:330px minmax(0,1fr);align-items:start}}
+@media(min-width:900px){.tv{grid-template-columns:330px minmax(0,1fr);align-items:start}.side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px}}
+@media(min-width:1200px){.app{max-width:1760px}.tv{grid-template-columns:300px minmax(0,1fr) 350px}}
+.search{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:10px;padding:0 10px;margin-bottom:10px}
+.search svg{width:17px;height:17px;color:var(--ink2);flex:none}.search input{text-align:left;min-height:38px;font-size:16px}
+.search input::-webkit-search-cancel-button{cursor:pointer}
+.ticket{display:none;background:var(--card);border-radius:18px;padding:16px;position:sticky;top:16px}
+@media(min-width:1200px){.ticket{display:block}#cta{display:none}}
+.ticket h3{font-size:20px;font-weight:700}.ticket .group{background:var(--fill2)}.ticket .gt{margin:16px 12px 6px}.ticket .gf{margin:8px 12px 0}
+.ticket .step b{min-width:56px}
+.tkcash{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:.5px solid var(--sep);font-size:15px}
+.tkcash a,.lnk{color:var(--blue);text-decoration:none;font-weight:600}
+a.big{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.dgrid{display:grid;gap:0 24px}@media(min-width:900px){.dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+button.hrow{width:100%;text-align:left;min-height:60px}button.hrow:active{background:var(--fill2)}
+.hrow .v .chg{min-width:64px;font-size:13px;padding:2px 6px;color:#fff}
+.coin .nm span{white-space:nowrap}@media(min-width:1200px){.coin svg{width:52px}.coin .chg{min-width:66px}}
 .coin{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 16px;min-height:66px;position:relative}
 .coin+.coin::before{content:"";position:absolute;top:0;left:68px;right:0;border-top:.5px solid var(--sep)}
 .coin[aria-pressed=true]{background:light-dark(#eaf2ff,#2c2c2e)}
@@ -139,14 +154,19 @@ a.row{text-decoration:none;color:var(--blue)}
 <nav class="tabbar" aria-label="Sections">
  <div class="brand"><span class="ic" style="width:30px;height:30px;font-size:12px;background:linear-gradient(135deg,#007aff,#34c759)">D</span>Daytrade</div>
  <a href="#trade" data-v="trade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Trade</a>
+ <a href="#discover" data-v="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Discover</a>
  <a href="#portfolio" data-v="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Portfolio</a>
+ <a href="#lab" data-v="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg>Lab</a>
  <a href="#account" data-v="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</a>
 </nav>
 <main class="app">
  <section data-view="trade">
   <div class="head"><div><h1>Markets</h1><p class="sub" id="sub">Connecting to Coinbase…</p></div><span class="pill-badge" id="mode">…</span></div>
   <div class="tv">
-   <div><div class="group" id="coins"><p class="empty">Loading markets…</p></div><p class="note" id="modenote"></p></div>
+   <div class="side">
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search all coins" autocomplete="off" spellcheck="false" aria-label="Search all Coinbase coins"></label>
+    <div class="group" id="coins"><p class="empty">Loading markets…</p></div><p class="note" id="modenote"></p>
+   </div>
    <div class="detail">
     <div class="dh"><span class="ic" id="dic">·</span><div class="nm"><b id="dname">—</b><span id="dpair"></span></div></div>
     <div class="price"><b id="dpx">—</b><span id="dchg"></span><em id="dwhen"></em></div>
@@ -159,16 +179,65 @@ a.row{text-decoration:none;color:var(--blue)}
     <div id="posarea"></div>
     <div class="cta" id="cta"></div>
    </div>
+   <aside class="ticket" aria-label="Order ticket"><div id="tk"></div><div class="tkcash"><span>Cash <b id="tkc">—</b></span><a id="tkadd" href="https://www.coinbase.com/" target="_blank" rel="noopener">Add money ↗</a></div></aside>
   </div>
+ </section>
+ <section data-view="discover" hidden>
+  <div class="head"><div><h1>Discover</h1><p class="sub" id="dsub">Every coin Coinbase sells, sorted by what’s moving today.</p></div></div>
+  <div class="dgrid">
+   <div><p class="gt">New on Coinbase</p><div class="group" id="dnew"></div></div>
+   <div><p class="gt">Biggest gainers · 24 hours</p><div class="group" id="dup"></div></div>
+   <div><p class="gt">Most traded · 24 hours</p><div class="group" id="dvol"></div></div>
+   <div><p class="gt">Biggest losers · 24 hours</p><div class="group" id="ddn"></div></div>
+  </div>
+  <p class="gf" id="dnote" style="margin-top:14px">Coins that jumped today often fall back just as fast, and new listings are the riskiest coins on Coinbase. Test a coin in the Lab before you trade it.</p>
  </section>
  <section data-view="portfolio" hidden>
   <div class="head"><h1>Portfolio</h1></div>
-  <div class="hero"><span>Cash available</span><b id="pcash">—</b><span id="ptoday"></span></div>
+  <div class="hero"><span>Total value on Coinbase</span><b id="ptotal">—</b><span id="ptoday"></span></div>
+  <div class="cta" id="addw"><a class="big alt" href="https://www.coinbase.com/" target="_blank" rel="noopener">Add money on Coinbase ↗</a></div>
+  <p class="gf" id="addn">Deposit from your bank or card on Coinbase. The new balance shows up here within seconds. For your safety, this site can trade but can never move money in or out.</p>
   <p class="gt">Open positions</p><div class="group" id="ppos"></div>
-  <p class="gt">Coinbase balances</p><div class="group" id="pbal"></div>
+  <p class="gt">Holdings</p><div class="group" id="pbal"></div>
   <p class="gt">History</p><div class="group" id="phist"></div>
   <div class="group" style="margin-top:12px"><a class="row" href="/trades.csv">Download all trades (CSV)</a></div>
   <p class="gf">Keep this for your records and taxes.</p>
+ </section>
+ <section data-view="lab" hidden>
+  <div class="head"><div><h1>Strategy Lab</h1><p class="sub">Test a rule on real Coinbase prices, with fees, before risking money.</p></div></div>
+  <div class="lab">
+   <div>
+    <p class="gt" style="margin-top:4px">Strategy</p>
+    <div class="group">
+     <label class="row"><span class="l">Rule</span><select id="strat" style="max-width:200px"><option value="ema">Trend (EMA crossover)</option><option value="rsi">Dip-buy (RSI)</option><option value="brk">Breakout</option></select></label>
+     <label class="row" data-s="ema"><span class="l">Fast EMA</span><input id="ef" type="number" min="2" max="200" value="9" style="max-width:90px"></label>
+     <label class="row" data-s="ema"><span class="l">Slow EMA</span><input id="es" type="number" min="3" max="400" value="21" style="max-width:90px"></label>
+     <label class="row" data-s="rsi" hidden><span class="l">RSI period</span><input id="rp" type="number" min="2" max="100" value="14" style="max-width:90px"></label>
+     <label class="row" data-s="rsi" hidden><span class="l">Buy below RSI</span><input id="rl" type="number" min="1" max="50" value="30" style="max-width:90px"></label>
+     <label class="row" data-s="rsi" hidden><span class="l">Sell above RSI</span><input id="rh" type="number" min="50" max="99" value="70" style="max-width:90px"></label>
+     <label class="row" data-s="brk" hidden><span class="l">Lookback, candles</span><input id="bl" type="number" min="3" max="300" value="30" style="max-width:90px"></label>
+     <label class="row"><span class="l">Stop-loss %</span><input id="bst" type="number" min="0" max="30" step="0.1" value="3" style="max-width:90px"></label>
+    </div>
+    <p class="gt">Costs</p>
+    <div class="group">
+     <label class="row"><span class="l">Fee per fill %</span><input id="bfee" type="number" min="0" max="2" step="0.01" value="0.6" style="max-width:90px"></label>
+     <label class="row"><span class="l">Slippage %</span><input id="bslip" type="number" min="0" max="1" step="0.01" value="0.05" style="max-width:90px"></label>
+    </div>
+    <p class="gt">Real price history from Coinbase</p>
+    <div class="group">
+     <label class="row"><span class="l">Coin</span><select id="bcoin" style="max-width:200px"></select></label>
+     <label class="row"><span class="l">Candles</span><select id="bgran" style="max-width:220px"><option value="FIVE_MINUTE">5 min · last 14 days</option><option value="FIFTEEN_MINUTE">15 min · last 30 days</option><option value="ONE_HOUR" selected>1 hour · last 90 days</option></select></label>
+    </div>
+    <div class="btns"><button class="big" id="runb">Run backtest</button><button class="big alt" id="manyb">Test on top 10 coins</button></div>
+   </div>
+   <div class="detail">
+    <h2 id="rtitle" style="font-size:17px">Pick a rule and press Run</h2>
+    <svg id="eq" role="img" aria-label="Equity curve of the strategy against buy and hold" style="margin-top:8px"></svg>
+    <div class="tiles" id="rfigs" style="margin-top:12px"></div>
+    <div id="many" hidden><p class="gt" style="margin:18px 0 7px" id="mtitle"></p><div class="group" id="mlist" style="background:var(--fill2)"></div></div>
+    <div class="verdict" id="verdict" hidden></div>
+   </div>
+  </div>
  </section>
  <section data-view="account" hidden>
   <div class="head"><h1>Account</h1></div>
@@ -226,8 +295,13 @@ const cl=n=>n>=0?'up':'dn';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pdg=p=>p>=10?2:p>=1?3:5;
 const col=id=>getComputedStyle(document.getElementById(id)).color;
-const NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'},ICS=['BTC','ETH','SOL'];
-const base=p=>p.split('-')[0],name=p=>NAMES[base(p)]||base(p),icc=p=>ICS.includes(base(p))?base(p):'';
+const NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'},ICS=['BTC','ETH','SOL'];let COINS=[],coinBy={};
+const base=p=>p.split('-')[0],name=p=>NAMES[base(p)]||(S&&S.market&&S.market[p]&&S.market[p].name)||(coinBy[p]&&coinBy[p].name)||base(p),icc=p=>ICS.includes(base(p))?base(p):'';
+const hue=p=>{let h=0;for(const ch of base(p))h=(h*31+ch.charCodeAt(0))%360;return`hsl(${h} 52% 46%)`},ics=p=>icc(p)?'':'background:'+hue(p);
+const ich=p=>`<span class="ic ${icc(p)}" style="${ics(p)}">${esc(base(p)[0])}</span>`;
+const chg24=p=>{const m=(S&&S.market&&S.market[p])||coinBy[p];return m&&m.change24!=null?m.change24/100:null};
+const amt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:8});
+const bigUsd=n=>n>=1e9?'$'+nf(n/1e9,1)+'B':n>=1e6?'$'+nf(n/1e6,1)+'M':n>=1e3?'$'+nf(n/1e3,0)+'K':'$'+nf(n,0);
 let S=null,C={},prod=null,range=60,kind='line',scrub=null,sheet=null,preview=null,busy=false;
 const ORD={usd:{v:20,min:1,max:50,st:5,f:v=>'$'+nf(v,0)},stop:{v:2,min:.5,max:20,st:.5,f:v=>v+'%'},tp:{v:4,min:.5,max:50,st:.5,f:v=>v+'%'}};
 try{const s=JSON.parse(localStorage.getItem('live-ord'));if(s)for(const k in ORD)if(typeof s[k]==='number')ORD[k].v=s[k]}catch(e){}
@@ -237,9 +311,12 @@ async function api(path,body){const r=await fetch(path,body?{method:'POST',heade
  if(r.status===401&&AUTH){location.href='/login';throw new Error('Signed out')}
  const j=await r.json().catch(()=>({error:'Unexpected response ('+r.status+')'}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 
-async function refresh(){try{S=await api('/api/status');if(!prod)prod=S.products[0];ORD.usd.max=S.limits.max_order_usd;if(ORD.usd.v>ORD.usd.max)ORD.usd.v=ORD.usd.max;render(true)}catch(e){$('#sub').textContent='Connection problem: '+e.message}}
-let lastAll=0;async function loadCandles(all){const list=all?S.products:[prod];for(const p of list){try{C[p]=await api('/api/candles?product='+encodeURIComponent(p))}catch(e){}}render()}
-const mid=p=>{const q=S.quotes[p]||{};return q.bid&&q.ask?(q.bid+q.ask)/2:q.ask||q.bid||0};
+async function loadCoins(){try{const r=await api('/api/coins');COINS=r.coins||[];coinBy={};for(const c of COINS)coinBy[c.id]=c;MINVOL=r.min_volume||0;TOPMODE=!!r.top;render(true)}catch(e){}}
+let MINVOL=0,TOPMODE=false;
+async function refresh(){try{S=await api('/api/status'+(prod?'?also='+encodeURIComponent(prod):''));if(!prod)prod=S.products[0];ORD.usd.max=S.limits.max_order_usd;if(ORD.usd.v>ORD.usd.max)ORD.usd.v=ORD.usd.max;render(true)}catch(e){$('#sub').textContent='Connection problem: '+e.message}}
+let lastAll=0;async function loadCandles(all){const list=all?S.products:[prod];
+ for(let i=0;i<list.length;i+=4){await Promise.all(list.slice(i,i+4).map(async p=>{try{C[p]=await api('/api/candles?product='+encodeURIComponent(p))}catch(e){}}))}render()}
+const mid=p=>{const q=S.quotes[p]||{};return q.bid&&q.ask?(q.bid+q.ask)/2:q.ask||q.bid||(coinBy[p]&&coinBy[p].price)||0};
 const ch1h=p=>{const c=C[p];if(!c||c.length<2)return null;const o=c[Math.max(0,c.length-60)].o;return mid(p)/o-1};
 
 const cv=$('#cv');
@@ -273,18 +350,26 @@ function spark(p){const c=C[p];if(!c||c.length<2)return'<svg width="64" height="
 
 const stepper=k=>`<div class="step" data-k="${k}"><button data-d="-1" aria-label="Lower">−</button><b>${ORD[k].f(ORD[k].v)}</b><button data-d="1" aria-label="Raise">+</button></div>`;
 const rowsHtml=a=>a.map(r=>`<div class="row"><span class="l">${r[0]}</span><span class="r">${r[1]}</span></div>`).join('');
-function openSheet(type,p){sheet=type;preview=null;const live=S.mode==='live';
- if(type==='buy'){$('#shtitle').textContent='Buy '+name(prod);$('#shbody').innerHTML=`<p class="gt">Order</p><div class="group">
+function buyHtml(){const live=S.mode==='live';return`<p class="gt">Order</p><div class="group">
   <div class="row"><span class="l">Amount<br><span class="mute" style="font-size:13px">Up to ${usd(S.limits.max_order_usd)}</span></span>${stepper('usd')}</div>
   <div class="row"><span class="l">Stop-loss</span>${stepper('stop')}</div><div class="row"><span class="l">Take-profit</span>${stepper('tp')}</div></div>
   <p class="gt">Summary</p><div class="group" id="sumg"><p class="empty">Tap Review to get Coinbase’s quote.</p></div>
   <p class="gf">${live?'This places a real market order with real money.':'Paper order: nothing is sent to Coinbase.'} The stop-loss and take-profit protect the trade automatically. Fast markets can fill the stop below its price.</p>
   <div class="cta"><button class="big" id="reviewb">Review order</button></div>`}
- else{const q=S.positions.find(x=>x.product===p);$('#shtitle').textContent='Sell '+name(p);
-  $('#shbody').innerHTML=`<div class="group">${rowsHtml([['Amount',nf(q.size,8)+' '+esc(base(p))],['Bought at',nf(q.entry,pdg(q.entry))],['Price now',nf(S.quotes[p]?.bid||0,pdg(q.entry))],['Profit or loss after fee','<span class="'+cl(q.unrealized||0)+'">'+sgn(q.unrealized||0)+'</span>']])}</div>
+function sellHtml(p){const q=S.positions.find(x=>x.product===p);return`<div class="group">${rowsHtml([['Amount',nf(q.size,8)+' '+esc(base(p))],['Bought at',nf(q.entry,pdg(q.entry))],['Price now',nf(S.quotes[p]?.bid||0,pdg(q.entry))],['Profit or loss after fee','<span class="'+cl(q.unrealized||0)+'">'+sgn(q.unrealized||0)+'</span>']])}</div>
   <p class="gf">${q.paper?'Paper position.':'Cancels the protective order on Coinbase, then sells at market.'}</p><div class="cta"><button class="big r" id="sellconf" data-p="${esc(p)}">Sell at market</button></div>`}
+const wide=matchMedia('(min-width:1200px)');let tkKey='';
+function renderTicket(){if(!wide.matches||view()!=='trade'){if(tkKey){$('#tk').innerHTML='';tkKey=''}return}
+ const p=S.positions.find(x=>x.product===prod),key=[prod,p?p.status+':'+(p.unrealized||0).toFixed(2):'none',S.mode,S.limits.max_order_usd].join('|');if(key===tkKey)return;tkKey=key;
+ if(p&&p.status==='pending'){$('#tk').innerHTML=`<h3>${esc(name(prod))}</h3><p class="empty">Confirming your order with Coinbase…</p>`;return}
+ if(p){$('#tk').innerHTML=`<h3>Sell ${esc(name(prod))}</h3><div style="margin-top:12px">${sellHtml(prod)}</div>`;return}
+ preview=null;$('#tk').innerHTML=`<h3>Buy ${esc(name(prod))}</h3>${buyHtml()}`}
+function openSheet(type,p){sheet=type;preview=null;
+ if(wide.matches&&view()==='trade'&&(type==='buy'||p===prod)){sheet=null;tkKey='';renderTicket();return}
+ if(type==='buy'){$('#shtitle').textContent='Buy '+name(prod);$('#shbody').innerHTML=buyHtml()}
+ else{$('#shtitle').textContent='Sell '+name(p);$('#shbody').innerHTML=sellHtml(p)}
  $('#scrim').classList.add('on');$('#sheet').classList.add('on');$('#sheet').scrollTop=0}
-function closeSheet(){sheet=null;preview=null;$('#scrim').classList.remove('on');$('#sheet').classList.remove('on')}
+function closeSheet(){sheet=null;preview=null;tkKey='';$('#scrim').classList.remove('on');$('#sheet').classList.remove('on')}
 const order=()=>({product:prod,usd:ORD.usd.v,stop_pct:ORD.stop.v,tp_pct:ORD.tp.v});
 async function review(){if(busy)return;busy=true;const b=$('#reviewb');b.disabled=true;b.textContent='Getting quote…';
  try{const p=await api('/api/preview',order());preview=p;const d=pdg(p.price);
@@ -304,7 +389,7 @@ document.addEventListener('click',async e=>{const sb=e.target.closest('.step but
  const pr=e.target.closest('[data-protect]');if(pr){try{await api('/api/protect',{product:pr.dataset.protect});toast('Protection placed on Coinbase.')}catch(err){toast(err.message,true)}refresh()}});
 $('#shx').addEventListener('click',closeSheet);$('#scrim').addEventListener('click',closeSheet);addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)closeSheet()});
 
-const VIEWS=['trade','portfolio','account'];const view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'trade';
+const VIEWS=['trade','discover','portfolio','lab','account'];const view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'trade';
 function show(){const v=view();document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);if(S)render(true)}
 addEventListener('hashchange',show);
 const MODES={live:['Live','live','Live trading: orders use real money in your Coinbase account.'],paper:['Paper','','Paper trading: real Coinbase prices and fees, but no real orders are sent.'],demo:['Demo','demo','Demo: simulated exchange, not connected to Coinbase.']};
@@ -312,23 +397,105 @@ function posCard(p){const pl=p.unrealized||0,d=pdg(p.entry||1);return`${p.warnin
  ${p.status==='pending'?'':`<div class="kv"><span>Amount</span><span>${nf(p.size,8)} ${esc(base(p.product))}</span></div><div class="kv"><span>Bought at</span><span>${nf(p.entry,d)}</span></div><div class="kv"><span>Stop · target</span><span><span class="dn">${nf(p.stop,d)}</span> · <span class="up">${nf(p.tp,d)}</span></span></div><div class="kv"><span>Protection</span><span>${p.paper?'Watched by this app':p.bracket_id?'Live on Coinbase':'<span class="dn">Not protected</span>'}</span></div>`}</div>`}
 function render(full){if(!S)return;const v=view(),m=MODES[S.mode],quote=(prod||'-USD').split('-')[1],cash=S.balances[quote]||0;
  const me=$('#mode');me.textContent=m[0];me.className='pill-badge '+m[1];
- if(v==='trade'){$('#sub').textContent=`Cash ${usd(cash)} · today ${sgn(S.realized_today)}`;$('#modenote').textContent=m[2]+' Fee per fill: '+nf(S.taker_fee*100,2)+'%.';
-  $('#coins').innerHTML=S.products.map(p=>{const c=ch1h(p),pr=mid(p);return`<button class="coin" data-c="${esc(p)}" aria-pressed="${p===prod}"><span class="ic ${icc(p)}" style="${icc(p)?'':'background:var(--blue)'}">${esc(base(p)[0])}</span><span class="nm"><b>${esc(name(p))}</b><span>${esc(p)}</span></span>${spark(p)}<span class="pr"><b>${pr?nf(pr,pdg(pr)):'—'}</b>${c==null?'':`<span class="chg ${c>=0?'u':'d'}">${pct(c)}</span>`}</span></button>`}).join('');
+ if(v==='trade'){$('#sub').textContent=`Cash ${usd(cash)} · today ${sgn(S.realized_today)}`;
+  const qs=($('#q').value||'').trim().toLowerCase();let list=S.products;
+  if(qs){list=COINS.filter(c=>c.id.toLowerCase().includes(qs)||(c.name||'').toLowerCase().includes(qs)).sort((a,b)=>(b.id.toLowerCase().startsWith(qs))-(a.id.toLowerCase().startsWith(qs))).slice(0,40).map(c=>c.id);if(!COINS.length)list=S.products.filter(p=>p.toLowerCase().includes(qs)||name(p).toLowerCase().includes(qs))}
+  $('#coins').innerHTML=list.length?list.map(p=>{const c=chg24(p)??ch1h(p),pr=mid(p);return`<button class="coin" data-c="${esc(p)}" aria-pressed="${p===prod}">${ich(p)}<span class="nm"><b>${esc(name(p))}</b><span>${esc(base(p))}</span></span>${spark(p)}<span class="pr"><b>${pr?nf(pr,pdg(pr)):'—'}</b>${c==null?'':`<span class="chg ${c>=0?'u':'d'}">${pct(c)}</span>`}</span></button>`}).join(''):`<p class="empty">No coin on Coinbase matches “${esc(qs)}”.</p>`;
+  $('#modenote').textContent=(TOPMODE?`The ${S.products.length} most traded coins on Coinbase, with their 24-hour change. Search finds all ${COINS.length}. `:'')+m[2]+' Fee per fill: '+nf(S.taker_fee*100,2)+'%.';
+  $('#tkc').textContent=usd(cash);$('#tkadd').hidden=S.mode==='demo';
   const q=S.quotes[prod]||{},pr=mid(prod),d=pdg(pr||1),cs=(C[prod]||[]).slice(-range);const o=cs.length?cs[0].o:pr;let hi=-Infinity,lo=Infinity;cs.forEach(c=>{hi=Math.max(hi,c.h);lo=Math.min(lo,c.l)});
-  const ic=$('#dic');ic.className='ic '+icc(prod);ic.style.background=icc(prod)?'':'var(--blue)';ic.textContent=base(prod)[0];$('#dname').textContent=name(prod);$('#dpair').textContent=prod;
+  const ic=$('#dic');ic.className='ic '+icc(prod);ic.style.background=icc(prod)?'':hue(prod);ic.textContent=base(prod)[0];$('#dname').textContent=name(prod);$('#dpair').textContent=prod;
   if(scrub==null){$('#dpx').textContent=pr?nf(pr,d):'—';const chg=o?pr/o-1:0,de=$('#dchg');de.textContent=o?sgn(pr-o)+' ('+pct(chg)+')':'';de.className=cl(chg);$('#dwhen').textContent={30:'Past 30 minutes',60:'Past hour',180:'Past 3 hours'}[range]}
   $('#stats').innerHTML=[['Bid',q.bid?nf(q.bid,d):'—'],['Ask',q.ask?nf(q.ask,d):'—'],['Fee',nf(S.taker_fee*100,2)+'%'],['High',isFinite(hi)?nf(hi,d):'—'],['Low',isFinite(lo)?nf(lo,d):'—'],['Cash',usd(cash)]].map(r=>`<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
   const p=S.positions.find(x=>x.product===prod);$('#posarea').innerHTML=p?posCard(p):'';
   $('#cta').innerHTML=p?(p.status==='pending'?'':`<button class="big r" data-sell="${esc(prod)}">Sell ${esc(name(prod))}</button>`):`<button class="big g" id="buyb">Buy ${esc(name(prod))}</button>`;draw()}
- if(v==='portfolio'&&full){$('#pcash').textContent=usd(cash);$('#ptoday').innerHTML=`Realised today <span class="${cl(S.realized_today)}">${sgn(S.realized_today)}</span>`;
+ renderTicket();
+ if(v==='portfolio'&&full){const H=S.holdings||[],tot=H.reduce((a,h)=>a+(h.usd||0),0);$('#ptotal').textContent=usd(tot);$('#addw').hidden=$('#addn').hidden=S.mode==='demo';
+  $('#ptoday').innerHTML=`Cash ${usd(cash)} · realised today <span class="${cl(S.realized_today)}">${sgn(S.realized_today)}</span>`;
   $('#ppos').innerHTML=S.positions.length?S.positions.map(p=>`<div style="padding:4px 12px 12px">${posCard(p)}${p.status==='pending'?'':`<div class="cta"><button class="big r" data-sell="${esc(p.product)}">Sell ${esc(name(p.product))}</button></div>`}</div>`).join(''):'<p class="empty">No open positions.</p>';
-  const bal=Object.entries(S.balances).sort((a,b)=>b[1]-a[1]);$('#pbal').innerHTML=bal.length?bal.map(([c,v])=>`<div class="row"><span class="l">${esc(c)}</span><span class="r">${nf(v,c==='USD'||c==='USDC'?2:8)}</span></div>`).join(''):'<p class="empty">No balances.</p>';
-  $('#phist').innerHTML=S.trades.length?S.trades.map(t=>`<div class="hrow"><span class="ic ${icc(t.product)}" style="${icc(t.product)?'':'background:var(--blue)'}">${esc(base(t.product)[0])}</span><span class="m"><b>${esc(name(t.product))}${t.paper?' · paper':''}</b><span>${esc(t.reason)} · ${esc(t.closed)}</span></span><span class="v"><b class="${cl(t.pnl)}">${sgn(t.pnl)}</b><span>fees ${usd(t.fees)}</span></span></div>`).join(''):'<p class="empty">Closed trades appear here.</p>'}
+  $('#pbal').innerHTML=H.length?H.map(h=>{const pid=h.cur+'-USD',isCash=h.cur==='USD'||h.cur==='USDC',c=h.change24!=null?h.change24/100:null,go=!isCash&&(coinBy[pid]||S.market[pid]),tag=go?'button':'div';
+   return`<${tag} class="hrow"${go?` data-go="${esc(pid)}"`:''}>${isCash?'<span class="ic" style="background:#2775ca">$</span>':ich(pid)}<span class="m"><b>${esc(isCash?(h.cur==='USD'?'US Dollar':'USD Coin'):(h.name||name(pid)))}</b><span>${isCash?nf(h.amount,2):amt(h.amount)} ${esc(h.cur)}</span></span><span class="v"><b>${h.usd==null?'—':usd(h.usd)}</b>${c==null?'':`<span class="chg ${c>=0?'u':'d'}">${pct(c)}</span>`}</span></${tag}>`}).join(''):'<p class="empty">No balances yet. Add money on Coinbase to get started.</p>';
+  $('#phist').innerHTML=S.trades.length?S.trades.map(t=>`<div class="hrow">${ich(t.product)}<span class="m"><b>${esc(name(t.product))}${t.paper?' · paper':''}</b><span>${esc(t.reason)} · ${esc(t.closed)}</span></span><span class="v"><b class="${cl(t.pnl)}">${sgn(t.pnl)}</b><span>fees ${usd(t.fees)}</span></span></div>`).join(''):'<p class="empty">Closed trades appear here.</p>'}
+ if(v==='discover'&&full)renderDiscover();
+ if(v==='lab'&&full)labInit();
  if(v==='account'){$('#amode').textContent=m[0];const t=S.fee_tier||{};$('#afee').textContent=nf(S.taker_fee*100,2)+'%'+(t.pricing_tier?' · '+t.pricing_tier:'');$('#atime').textContent=S.time;
   $('#amax').textContent=usd(S.limits.max_order_usd);$('#alim').textContent=usd(S.limits.daily_loss_limit_usd);const re=$('#areal');re.textContent=sgn(S.realized_today);re.className='r '+cl(S.realized_today);$('#outg').hidden=!AUTH;
   $('#keyw').hidden=!S.key_upload;if(!keyBusy&&!keyDone)$('#keyb').textContent=S.mode==='demo'?'Connect Coinbase API key…':'Replace Coinbase API key…'}}
 
-$('#coins').addEventListener('click',e=>{const b=e.target.closest('.coin');if(!b)return;prod=b.dataset.c;render(true);if(!C[prod])loadCandles(false)});
+// ---------- discover
+function drow(c){return`<button class="hrow" data-go="${esc(c.id)}">${ich(c.id)}<span class="m"><b>${esc(c.name||base(c.id))}</b><span>${esc(base(c.id))} · ${bigUsd(c.vol24)} traded</span></span><span class="v"><b>${c.price?nf(c.price,pdg(c.price)):'—'}</b>${c.change24==null?'':`<span class="chg ${c.change24>=0?'u':'d'}">${pct(c.change24/100)}</span>`}</span></button>`}
+function renderDiscover(){const fill=(id,a,empty)=>{$(id).innerHTML=a.length?a.map(drow).join(''):`<p class="empty">${empty}</p>`};
+ if(!COINS.length){['#dnew','#dup','#dvol','#ddn'].forEach(id=>fill(id,[],'Loading coins…'));return}
+ const liq=COINS.filter(c=>c.vol24>=MINVOL&&c.change24!=null);
+ fill('#dnew',COINS.filter(c=>c.new).slice(0,8),TOPMODE?'No new listings on Coinbase right now.':'Connect Coinbase to see new listings.');
+ fill('#dup',liq.filter(c=>c.change24>0).sort((a,b)=>b.change24-a.change24).slice(0,8),TOPMODE?'Nothing is up today.':'Connect Coinbase to see today’s gainers.');
+ fill('#ddn',liq.filter(c=>c.change24<0).sort((a,b)=>a.change24-b.change24).slice(0,8),TOPMODE?'Nothing is down today.':'Connect Coinbase to see today’s losers.');
+ fill('#dvol',COINS.slice(0,8),'—');
+ $('#dsub').textContent=TOPMODE?`${COINS.length} coins you can buy on Coinbase. Gainers and losers only count coins with at least ${bigUsd(MINVOL)} traded in 24 hours.`:'Demo mode shows simulated coins. Connect Coinbase to see the real market.'}
+function goCoin(p){prod=p;$('#q').value='';if(location.hash!=='#trade')location.hash='#trade';else render(true);refresh();if(!C[prod])loadCandles(false)}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)goCoin(g.dataset.go)});
+
+// ---------- strategy lab (real Coinbase candles)
+const clamp=(v,a,b,d)=>{v=parseFloat(v);return isFinite(v)?Math.min(b,Math.max(a,v)):d};
+const ema=(a,n)=>{const k=2/(n+1),o=[];let e=a[0];for(const v of a){e=v*k+e*(1-k);o.push(e)}return o};
+function rsi(a,n){const o=a.map(()=>50);let g=0,l=0;for(let i=1;i<a.length;i++){const d=a[i]-a[i-1],G=Math.max(d,0),L=Math.max(-d,0);if(i<=n){g+=G/n;l+=L/n}else{g=(g*(n-1)+G)/n;l=(l*(n-1)+L)/n}if(i>=n)o[i]=l===0?100:100-100/(1+g/l)}return o}
+function backtest(cs,o){const Cc=cs.map(c=>c.c),Hh=cs.map(c=>c.h),Ll=cs.map(c=>c.l),N=Cc.length;let ent,ex,warm;
+ if(o.s==='ema'){const a=ema(Cc,o.ef),b=ema(Cc,o.es);warm=o.es;ent=i=>a[i]>b[i]&&a[i-1]<=b[i-1];ex=i=>a[i]<b[i]}
+ else if(o.s==='rsi'){const r=rsi(Cc,o.rp);warm=o.rp+1;ent=i=>r[i]<o.rl;ex=i=>r[i]>o.rh}
+ else{const n=o.bl,m=Math.max(2,n>>1);warm=n+1;ent=i=>{let h=-Infinity;for(let j=i-n;j<i;j++)h=Math.max(h,Hh[j]);return Cc[i]>h};ex=i=>{let l=Infinity;for(let j=i-m;j<i;j++)l=Math.min(l,Ll[j]);return Cc[i]<l}}
+ let cash=1,qty=0,entry=0,cost=0,fees=0,peak=1,dd=0,wins=0,n=0;const eq=[],bh=[];
+ const sell=x=>{x*=1-o.slip;const g=qty*x,f=g*o.fee;cash+=g-f;fees+=f;if(g-f>cost)wins++;n++;qty=0};
+ for(let i=warm;i<N;i++){
+  if(qty){const sp=entry*(1-o.st);if(o.st&&Ll[i]<=sp)sell(Math.min(cs[i].o,sp));else if(ex(i))sell(Cc[i])}
+  else if(ent(i)&&i<N-1){const x=Cc[i]*(1+o.slip);qty=cash/(x*(1+o.fee));fees+=qty*x*o.fee;cost=cash;cash=0;entry=x}
+  const e=cash+qty*Cc[i];eq.push(e);bh.push(Cc[i]/Cc[warm]);if(e>peak)peak=e;dd=Math.max(dd,(peak-e)/peak)}
+ if(qty)sell(Cc[N-1]);eq[eq.length-1]=cash;
+ return{ret:cash-1,bh:Cc[N-1]/Cc[warm]-1,n,win:n?wins/n:0,dd,fees,eq,bhc:bh}}
+const opts=()=>({s:$('#strat').value,ef:clamp($('#ef').value,2,200,9)|0,es:clamp($('#es').value,3,400,21)|0,rp:clamp($('#rp').value,2,100,14)|0,rl:clamp($('#rl').value,1,50,30),rh:clamp($('#rh').value,50,99,70),bl:clamp($('#bl').value,3,300,30)|0,st:clamp($('#bst').value,0,30,3)/100,fee:clamp($('#bfee').value,0,2,.6)/100,slip:clamp($('#bslip').value,0,1,.05)/100});
+let lastRes=null,labReady=false;const eqSvg=$('#eq'),HIST={};
+const labCoins=n=>TOPMODE?COINS.filter(c=>c.vol24>=MINVOL).slice(0,n).map(c=>c.id):S.products.slice(0,n);
+function labInit(){if(labReady||!S)return;const list=labCoins(40);if(!list.length)return;
+ $('#bcoin').innerHTML=list.map(p=>`<option value="${esc(p)}">${esc(name(p))} (${esc(base(p))})</option>`).join('');if(list.includes(prod))$('#bcoin').value=prod;
+ $('#bfee').value=(S.taker_fee*100).toFixed(2);labReady=!TOPMODE||COINS.length>0}
+async function hist(p,g){const k=p+'|'+g;if(!HIST[k])HIST[k]=await api('/api/history?product='+encodeURIComponent(p)+'&granularity='+g);return HIST[k]}
+function drawEq(){const r=lastRes;if(!r)return;const W=eqSvg.clientWidth,H=eqSvg.clientHeight;if(!W)return;eqSvg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const all=r.eq.concat(r.bhc);let lo=Math.min(...all),hi=Math.max(...all);const pd=(hi-lo)*.1||.01;lo-=pd;hi+=pd;
+ const R=124,x=i=>i/(r.eq.length-1)*(W-R),y=v=>8+(hi-v)/(hi-lo)*(H-16);
+ const path=a=>{const st=Math.max(1,Math.floor(a.length/600));let d='';for(let i=0;i<a.length;i+=st)d+=(d?'L':'M')+x(i).toFixed(1)+' '+y(a[i]).toFixed(1);return d+'L'+x(a.length-1).toFixed(1)+' '+y(a.at(-1)).toFixed(1)};
+ const ly=[y(r.eq.at(-1)),y(r.bhc.at(-1))];if(Math.abs(ly[0]-ly[1])<18){const m=(ly[0]+ly[1])/2,s=ly[0]<ly[1]?-1:1;ly[0]=m+s*9;ly[1]=m-s*9}
+ const sc=r.ret>=0?'var(--gpill)':'var(--rpill)';
+ eqSvg.innerHTML=`<line x1="0" x2="${W-R}" y1="${y(1)}" y2="${y(1)}" stroke="var(--ink3)" stroke-dasharray="2 4"/><text x="2" y="${y(1)-7}" font-size="12" fill="var(--ink2)">Start</text>
+ <path d="${path(r.bhc)}" fill="none" stroke="var(--ink3)" stroke-width="1.5"/><path d="${path(r.eq)}" fill="none" stroke="${sc}" stroke-width="2.2" stroke-linejoin="round"/>
+ <text x="${W-R+10}" y="${ly[0]+4}" font-size="13" font-weight="600" fill="${sc}">Strategy ${pct(r.ret,1)}</text><text x="${W-R+10}" y="${ly[1]+4}" font-size="13" fill="var(--ink2)">Buy &amp; hold ${pct(r.bh,1)}</text>`}
+new ResizeObserver(drawEq).observe(eqSvg);
+function showRes(r,title){lastRes=r;$('#rtitle').textContent=title;drawEq();
+ const F=[['Return after costs',pct(r.ret),cl(r.ret)],['Buy and hold',pct(r.bh),cl(r.bh)],['Trades',String(r.n),''],['Win rate',r.n?nf(r.win*100,0)+'%':'—',''],['Worst drawdown','−'+nf(r.dd*100,1)+'%',''],['Fees paid',nf(r.fees*100,2)+'%','dn']];
+ $('#rfigs').innerHTML=F.map(f=>`<div class="tile" style="background:var(--fill2)"><span>${f[0]}</span><b class="${f[2]}">${esc(f[1])}</b></div>`).join('')}
+function verdict(head,body){const v=$('#verdict');v.hidden=false;v.innerHTML=`<b>${esc(head)}</b>${esc(body)}`}
+const granTxt=()=>$('#bgran').selectedOptions[0].text;
+async function runOne(){const o=opts(),p=$('#bcoin').value,g=$('#bgran').value,b=$('#runb');if(!p)return;b.disabled=true;b.textContent='Loading real prices…';
+ try{const cs=await hist(p,g);if(cs.length<60)throw new Error('Coinbase doesn’t have enough price history for this coin yet.');const r=backtest(cs,o),days=Math.round((cs.at(-1).t-cs[0].t)/86400);
+  showRes(r,`${name(p)} · ${granTxt()}`);$('#many').hidden=true;
+  r.ret>0&&r.ret>r.bh?verdict('Made money and beat buy-and-hold',`${pct(r.ret)} after ${r.n} trades and ${nf(r.fees*100,2)}% in fees over ${days} days. One coin and one period can be luck, so press “Test on top 10 coins” to see if it holds up.`)
+  :r.ret>0?verdict('Made money, but holding did better',`The rule made ${pct(r.ret)}, but simply buying and holding made ${pct(r.bh)}. Trading added risk and fees without adding profit.`)
+  :verdict('Lost money on real prices',`${pct(r.ret)} after ${r.n} trades over ${days} days. Fees alone cost ${nf(r.fees*100,2)}%. Try fewer, bigger trades (longer candles or slower settings), or don’t trade this rule.`)}
+ catch(e){verdict('Couldn’t load prices',e.message)}b.disabled=false;b.textContent='Run backtest'}
+async function runMany(){const o=opts(),g=$('#bgran').value,b=$('#manyb'),list=labCoins(10),rs=[];if(!list.length)return;b.disabled=$('#runb').disabled=true;
+ for(let i=0;i<list.length;i++){b.textContent=`Testing ${i+1} of ${list.length}…`;try{const cs=await hist(list[i],g);if(cs.length>=60)rs.push({p:list[i],r:backtest(cs,o)})}catch(e){}}
+ b.disabled=$('#runb').disabled=false;b.textContent='Test on top 10 coins';if(!rs.length){verdict('Couldn’t load prices','Try again in a minute.');return}
+ rs.sort((a,b)=>b.r.ret-a.r.ret);const wins=rs.filter(x=>x.r.ret>0).length,beat=rs.filter(x=>x.r.ret>x.r.bh).length,avg=rs.reduce((a,x)=>a+x.r.ret,0)/rs.length,bh=rs.reduce((a,x)=>a+x.r.bh,0)/rs.length;
+ showRes(rs[0].r,`Best coin: ${name(rs[0].p)} · ${granTxt()}`);$('#many').hidden=false;$('#mtitle').textContent=`Made money on ${wins} of ${rs.length} coins · average ${pct(avg)}, buy and hold ${pct(bh)}`;
+ $('#mlist').innerHTML=rs.map(x=>`<div class="hrow">${ich(x.p)}<span class="m"><b>${esc(name(x.p))}</b><span>${x.r.n} trades · holding ${pct(x.r.bh)}</span></span><span class="v"><b class="${cl(x.r.ret)}">${pct(x.r.ret)}</b><span>fees ${nf(x.r.fees*100,1)}%</span></span></div>`).join('');
+ avg>0&&beat>=rs.length/2?verdict('Worth paper trading',`It made money on ${wins} of ${rs.length} coins and beat buy-and-hold on ${beat}. Past prices don’t guarantee the future: paper trade it for a couple of weeks before using real money.`)
+ :avg>0?verdict('Profitable, but holding did better',`Average ${pct(avg)} against ${pct(bh)} for simply holding. It beat holding on only ${beat} of ${rs.length} coins.`)
+ :verdict('Loses money on most coins',`Average ${pct(avg)} across ${rs.length} coins after fees. Try other settings or longer candles. Don’t trade this rule with real money as it is.`)}
+$('#strat').addEventListener('change',()=>document.querySelectorAll('[data-s]').forEach(el=>el.hidden=el.dataset.s!==$('#strat').value));
+$('#runb').addEventListener('click',runOne);$('#manyb').addEventListener('click',runMany);
+wide.addEventListener('change',()=>{closeSheet();render(true)});
+$('#q').addEventListener('input',()=>render());
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#coins .coin');if(b)b.click()}});
+
+$('#coins').addEventListener('click',e=>{const b=e.target.closest('.coin');if(!b)return;prod=b.dataset.c;render(true);if(!C[prod])loadCandles(false);if(!S.quotes[prod])refresh()});
 $('#ranges').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.r;$('#ranges').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 $('#kinds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;$('#kinds').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 let keyBusy=false,keyDone=false;
@@ -338,7 +505,7 @@ $('#keyf').addEventListener('change',async e=>{const file=e.target.files[0];e.ta
   t.textContent='Coinbase accepted the key (View and Trade, no Transfer). '+usd(r.usd)+' cash available. Paper mode turns on when the site is updated.';toast('Coinbase key saved')}
  catch(err){b.textContent='Try another file…';t.textContent=err.message;toast(err.message,true)}keyBusy=false});
 $('#logout').addEventListener('click',async()=>{try{await api('/logout',{})}catch(e){}location.href='/login'});
-show();refresh().then(()=>loadCandles(true));
+show();loadCoins();refresh().then(()=>loadCandles(true));setInterval(()=>{if(!document.hidden)loadCoins()},300000);
 setInterval(()=>{if(!document.hidden)refresh()},3000);
 setInterval(()=>{if(!document.hidden&&S){const all=Date.now()-lastAll>60000;if(all)lastAll=Date.now();loadCandles(all)}},20000);
 }
