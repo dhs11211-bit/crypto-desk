@@ -221,19 +221,26 @@ a.row{text-decoration:none;color:var(--blue)}
    <div>
     <p class="gt" style="margin-top:4px">Strategy</p>
     <div class="group">
-     <label class="row"><span class="l">Rule</span><select id="strat" style="max-width:200px"><option value="ema">Trend (EMA crossover)</option><option value="rsi">Dip-buy (RSI)</option><option value="brk">Breakout</option></select></label>
+     <label class="row"><span class="l">Rule</span><select id="strat" style="max-width:200px"><option value="ema">Trend (EMA crossover)</option><option value="rsi">Dip-buy (RSI)</option><option value="brk">Breakout</option><option value="dip">Dip and bounce (day trade)</option><option value="mom">Momentum (day trade)</option></select></label>
      <label class="row" data-s="ema"><span class="l">Fast EMA</span><input id="ef" type="number" min="2" max="200" value="9" style="max-width:90px"></label>
      <label class="row" data-s="ema"><span class="l">Slow EMA</span><input id="es" type="number" min="3" max="400" value="21" style="max-width:90px"></label>
      <label class="row" data-s="rsi" hidden><span class="l">RSI period</span><input id="rp" type="number" min="2" max="100" value="14" style="max-width:90px"></label>
      <label class="row" data-s="rsi" hidden><span class="l">Buy below RSI</span><input id="rl" type="number" min="1" max="50" value="30" style="max-width:90px"></label>
      <label class="row" data-s="rsi" hidden><span class="l">Sell above RSI</span><input id="rh" type="number" min="50" max="99" value="70" style="max-width:90px"></label>
      <label class="row" data-s="brk" hidden><span class="l">Lookback, candles</span><input id="bl" type="number" min="3" max="300" value="30" style="max-width:90px"></label>
-     <label class="row"><span class="l">Stop-loss %</span><input id="bst" type="number" min="0" max="30" step="0.1" value="3" style="max-width:90px"></label>
+     <label class="row" data-s="dip" hidden><span class="l">Buy after it falls from the 24h high by, %</span><input id="dx" type="number" min="1" max="30" step="0.5" value="5" style="max-width:90px"></label>
+     <label class="row" data-s="mom" hidden><span class="l">Buy after it rises by, %</span><input id="mx" type="number" min="0.5" max="30" step="0.5" value="2" style="max-width:90px"></label>
+     <label class="row" data-s="mom" hidden><span class="l">…within, hours</span><input id="mh" type="number" min="1" max="48" step="1" value="4" style="max-width:90px"></label>
+     <label class="row"><span class="l">Stop-loss % <span class="mute" style="font-size:13px">(0 = off)</span></span><input id="bst" type="number" min="0" max="30" step="0.1" value="3" style="max-width:90px"></label>
      <label class="row"><span class="l">Take-profit % <span class="mute" style="font-size:13px">(0 = off)</span></span><input id="btp" type="number" min="0" max="50" step="0.5" value="10" style="max-width:90px"></label>
+     <label class="row"><span class="l">Sell after, hours <span class="mute" style="font-size:13px">(0 = no limit)</span></span><input id="bhold" type="number" min="0" max="168" step="1" value="0" style="max-width:90px"></label>
+     <label class="row"><span class="l">Market filter<br><span class="mute" style="font-size:13px">Buy only while Bitcoin is rising</span></span><select id="bfilt" style="max-width:240px"><option value="0">Off</option><option value="20">BTC above 20-day avg</option><option value="50">BTC above 50-day avg</option></select></label>
     </div>
-    <p class="gt">Costs</p>
+    <p class="gt">Orders and costs</p>
     <div class="group">
-     <label class="row"><span class="l">Fee per fill %</span><input id="bfee" type="number" min="0" max="2" step="0.01" value="0.6" style="max-width:90px"></label>
+     <label class="row"><span class="l">Order type<br><span class="mute" style="font-size:13px">Limit waits one candle for its price</span></span><select id="bfill" style="max-width:240px"><option value="mkt">Market (instant)</option><option value="lmt">Limit (lower fee)</option></select></label>
+     <label class="row"><span class="l">Market fee per fill %</span><input id="bfee" type="number" min="0" max="2" step="0.01" value="0.6" style="max-width:90px"></label>
+     <label class="row"><span class="l">Limit fee per fill %</span><input id="bmk" type="number" min="0" max="2" step="0.01" value="0.4" style="max-width:90px"></label>
      <label class="row"><span class="l">Slippage %</span><input id="bslip" type="number" min="0" max="1" step="0.01" value="0.05" style="max-width:90px"></label>
     </div>
     <p class="gt">Real price history from Coinbase</p>
@@ -268,13 +275,16 @@ a.row{text-decoration:none;color:var(--blue)}
     </div>
     <p class="gt">Rule</p>
     <div class="group" id="bform">
-     <label class="row"><span class="l">Rule</span><select id="b_rule" style="max-width:220px"><option value="ema">Trend (EMA crossover)</option><option value="rsi">Dip-buy (RSI)</option><option value="brk">Breakout</option></select></label>
+     <label class="row"><span class="l">Rule</span><select id="b_rule" style="max-width:220px"><option value="ema">Trend (EMA crossover)</option><option value="rsi">Dip-buy (RSI)</option><option value="brk">Breakout</option><option value="dip">Dip and bounce (day trade)</option><option value="mom">Momentum (day trade)</option></select></label>
      <label class="row" data-bs="ema"><span class="l">Fast EMA</span><input id="b_ef" type="number" min="2" max="200" style="max-width:90px"></label>
      <label class="row" data-bs="ema"><span class="l">Slow EMA</span><input id="b_es" type="number" min="3" max="400" style="max-width:90px"></label>
      <label class="row" data-bs="rsi"><span class="l">RSI period</span><input id="b_rp" type="number" min="2" max="100" style="max-width:90px"></label>
      <label class="row" data-bs="rsi"><span class="l">Buy below RSI</span><input id="b_rl" type="number" min="1" max="50" style="max-width:90px"></label>
      <label class="row" data-bs="rsi"><span class="l">Sell above RSI</span><input id="b_rh" type="number" min="50" max="99" style="max-width:90px"></label>
      <label class="row" data-bs="brk"><span class="l">Lookback, candles</span><input id="b_bl" type="number" min="3" max="250" style="max-width:90px"></label>
+     <label class="row" data-bs="dip"><span class="l">Buy after it falls from the 24h high by, %</span><input id="b_dip_x" type="number" min="1" max="30" step="0.5" style="max-width:90px"></label>
+     <label class="row" data-bs="mom"><span class="l">Buy after it rises by, %</span><input id="b_mom_x" type="number" min="0.5" max="30" step="0.5" style="max-width:90px"></label>
+     <label class="row" data-bs="mom"><span class="l">…within, hours</span><input id="b_mom_h" type="number" min="1" max="48" step="1" style="max-width:90px"></label>
      <label class="row"><span class="l">Candles</span><select id="b_granularity" style="max-width:200px"><option value="FIFTEEN_MINUTE">15 minutes</option><option value="ONE_HOUR">1 hour</option></select></label>
     </div>
     <p class="gt">Money and limits</p>
@@ -282,6 +292,9 @@ a.row{text-decoration:none;color:var(--blue)}
      <label class="row"><span class="l">Amount per trade, $</span><input id="b_usd" type="number" min="1" step="1" style="max-width:90px"></label>
      <label class="row"><span class="l">Stop-loss %</span><input id="b_stop_pct" type="number" min="0.5" max="20" step="0.5" style="max-width:90px"></label>
      <label class="row"><span class="l">Take-profit %</span><input id="b_tp_pct" type="number" min="0.5" max="50" step="0.5" style="max-width:90px"></label>
+     <label class="row"><span class="l">Sell after, hours <span class="mute" style="font-size:13px">(0 = no limit)</span></span><input id="b_hold_h" type="number" min="0" max="168" step="1" style="max-width:90px"></label>
+     <label class="row"><span class="l">Market filter<br><span class="mute" style="font-size:13px">Buy only while Bitcoin is rising</span></span><select id="b_filt" style="max-width:240px"><option value="0">Off</option><option value="20">BTC above 20-day avg</option><option value="50">BTC above 50-day avg</option></select></label>
+     <label class="row"><span class="l">Order type<br><span class="mute" style="font-size:13px">Limit waits one candle for its price</span></span><select id="b_fill" style="max-width:240px"><option value="market">Market (instant)</option><option value="limit">Limit (lower fee)</option></select></label>
      <label class="row"><span class="l">Most trades per day</span><input id="b_max_trades" type="number" min="1" max="20" style="max-width:90px"></label>
      <label class="row"><span class="l">Most open at once</span><input id="b_max_open" type="number" min="1" max="5" style="max-width:90px"></label>
      <label class="row"><span class="l">Stop for the day after losing, $</span><input id="b_loss_limit" type="number" min="1" step="1" style="max-width:90px"></label>
@@ -295,7 +308,7 @@ a.row{text-decoration:none;color:var(--blue)}
     <p class="gt">What the auto-trader did</p>
     <div class="group" id="blog"><p class="empty">Nothing yet.</p></div>
     <div class="btns"><button class="big alt" id="brun">Check now</button><button class="big alt" id="bclose" style="color:var(--red)">Sell all auto-trades now</button></div>
-    <p class="gf">It looks at each coin once per completed candle (every 15 minutes or every hour). It buys only on the rule’s signal, always with your stop-loss and take-profit, and sells when the rule says so. It never touches trades you made yourself.</p>
+    <p class="gf">It looks at each coin once per completed candle (every 15 minutes or every hour). It buys only on the rule’s signal (and only while the market filter allows, if you switch it on), always with your stop-loss and take-profit, and sells when the rule says so or the time limit is up. It never touches trades you made yourself.</p>
    </div>
   </div>
  </section>
@@ -365,7 +378,10 @@ const bigUsd=n=>n>=1e9?'$'+nf(n/1e9,1)+'B':n>=1e6?'$'+nf(n/1e6,1)+'M':n>=1e3?'$'
 let S=null,C={},prod=null,range=60,kind='line',scrub=null,sheet=null,preview=null,busy=false;
 const ORD={usd:{v:20,min:1,max:50,st:5,f:v=>'$'+nf(v,0)},stop:{v:2,min:.5,max:20,st:.5,f:v=>v+'%'},tp:{v:4,min:.5,max:50,st:.5,f:v=>v+'%'}};
 try{const s=JSON.parse(localStorage.getItem('live-ord'));if(s)for(const k in ORD)if(typeof s[k]==='number')ORD[k].v=s[k]}catch(e){}
-const saveOrd=()=>{try{const o={};for(const k in ORD)o[k]=ORD[k].v;localStorage.setItem('live-ord',JSON.stringify(o))}catch(e){}};
+const saveOrd=()=>{try{const o={};for(const k in ORD)o[k]=ORD[k].v;localStorage.setItem('live-ord',JSON.stringify(o));localStorage.setItem('live-okind',OKIND)}catch(e){}};
+let OKIND='market';try{if(localStorage.getItem('live-okind')==='limit')OKIND='limit'}catch(e){}
+const feeP=r=>nf((r||0)*100,2).replace(/\.?0+$/,'')+'%';
+const hm=t=>new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 let tt=0;function toast(t,err){const e=$('#toast');e.textContent=t;e.className='toast on'+(err?' err':'');clearTimeout(tt);tt=setTimeout(()=>e.className='toast',4500)}
 async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify(body)}:{});
  if(r.status===401&&AUTH){location.href='/login';throw new Error('Signed out')}
@@ -410,18 +426,19 @@ function spark(p){const c=C[p];if(!c||c.length<2)return'<svg width="64" height="
 
 const stepper=k=>`<div class="step" data-k="${k}"><button data-d="-1" aria-label="Lower">−</button><b>${ORD[k].f(ORD[k].v)}</b><button data-d="1" aria-label="Raise">+</button></div>`;
 const rowsHtml=a=>a.map(r=>`<div class="row"><span class="l">${r[0]}</span><span class="r">${r[1]}</span></div>`).join('');
-function buyHtml(){const live=S.mode==='live';return`<p class="gt">Order</p><div class="group">
+function buyHtml(){const live=S.mode==='live',lim=OKIND==='limit';return`<p class="gt">Order</p><div class="group">
+  <div class="row"><span class="l">Order type<br><span class="mute" style="font-size:13px">Fee ${feeP(lim?S.maker_fee:S.taker_fee)} per fill</span></span><div class="seg" id="okind" role="group" aria-label="Order type" style="min-width:180px"><button data-o="market" aria-pressed="${!lim}">Market</button><button data-o="limit" aria-pressed="${lim}">Limit</button></div></div>
   <div class="row"><span class="l">Amount<br><span class="mute" style="font-size:13px">Up to ${usd(S.limits.max_order_usd)}</span></span>${stepper('usd')}</div>
   <div class="row"><span class="l">Stop-loss</span>${stepper('stop')}</div><div class="row"><span class="l">Take-profit</span>${stepper('tp')}</div></div>
   <p class="gt">Summary</p><div class="group" id="sumg"><p class="empty">Tap Review to get Coinbase’s quote.</p></div>
-  <p class="gf">${live?'This places a real market order with real money.':'Paper order: nothing is sent to Coinbase.'} The stop-loss and take-profit protect the trade automatically. Fast markets can fill the stop below its price.</p>
+  <p class="gf">${lim?`Limit: waits at today’s best bid price for up to 15 minutes and pays the lower ${feeP(S.maker_fee)} fee. If the price doesn’t come down to it, nothing is bought.`:`Market: buys instantly at the asking price and pays the ${feeP(S.taker_fee)} fee.`} ${live?'Real money.':'Paper order: nothing is sent to Coinbase.'} The stop-loss and take-profit protect the trade automatically. Fast markets can fill the stop below its price.</p>
   <div class="cta"><button class="big" id="reviewb">Review order</button></div>`}
 function sellHtml(p){const q=S.positions.find(x=>x.product===p);return`<div class="group">${rowsHtml([['Amount',nf(q.size,8)+' '+esc(base(p))],['Bought at',nf(q.entry,pdg(q.entry))],['Price now',nf(S.quotes[p]?.bid||0,pdg(q.entry))],['Profit or loss after fee','<span class="'+cl(q.unrealized||0)+'">'+sgn(q.unrealized||0)+'</span>']])}</div>
   <p class="gf">${q.paper?'Paper position.':'Cancels the protective order on Coinbase, then sells at market.'}</p><div class="cta"><button class="big r" id="sellconf" data-p="${esc(p)}">Sell at market</button></div>`}
 const wide=matchMedia('(min-width:1200px)');let tkKey='';
 function renderTicket(){if(!wide.matches||view()!=='trade'){if(tkKey){$('#tk').innerHTML='';tkKey=''}return}
  const p=S.positions.find(x=>x.product===prod),key=[prod,p?p.status+':'+(p.unrealized||0).toFixed(2):'none',S.mode,S.limits.max_order_usd].join('|');if(key===tkKey)return;tkKey=key;
- if(p&&p.status==='pending'){$('#tk').innerHTML=`<h3>${esc(name(prod))}</h3><p class="empty">Confirming your order with Coinbase…</p>`;return}
+ if(p&&p.status==='pending'){$('#tk').innerHTML=p.order==='limit'?`<h3>Buying ${esc(name(prod))}</h3><div style="margin-top:12px">${posCard(p)}</div><div class="cta"><button class="big alt" id="sellconf" data-p="${esc(prod)}">Cancel limit buy</button></div>`:`<h3>${esc(name(prod))}</h3><p class="empty">Confirming your order with Coinbase…</p>`;return}
  if(p){$('#tk').innerHTML=`<h3>Sell ${esc(name(prod))}</h3><div style="margin-top:12px">${sellHtml(prod)}</div>`;return}
  preview=null;$('#tk').innerHTML=`<h3>Buy ${esc(name(prod))}</h3>${buyHtml()}`}
 function openSheet(type,p){sheet=type;preview=null;
@@ -430,18 +447,20 @@ function openSheet(type,p){sheet=type;preview=null;
  else{$('#shtitle').textContent='Sell '+name(p);$('#shbody').innerHTML=sellHtml(p)}
  $('#scrim').classList.add('on');$('#sheet').classList.add('on');$('#sheet').scrollTop=0}
 function closeSheet(){sheet=null;preview=null;tkKey='';$('#scrim').classList.remove('on');$('#sheet').classList.remove('on')}
-const order=()=>({product:prod,usd:ORD.usd.v,stop_pct:ORD.stop.v,tp_pct:ORD.tp.v});
+const order=()=>({product:prod,usd:ORD.usd.v,stop_pct:ORD.stop.v,tp_pct:ORD.tp.v,kind:OKIND});
 async function review(){if(busy)return;busy=true;const b=$('#reviewb');b.disabled=true;b.textContent='Getting quote…';
  try{const p=await api('/api/preview',order());preview=p;const d=pdg(p.price);
-  $('#sumg').innerHTML=rowsHtml([['Price',nf(p.price,d)],['You get about',nf(p.size,8)+' '+esc(base(prod))],['Coinbase fee',usd(p.fee)],['Total','<b>'+usd(p.usd)+'</b>'],['If stop hits','<span class="dn">'+sgn(-p.max_loss)+'</span>'],['If target hits','<span class="up">'+sgn(p.target_gain)+'</span>'],['Break-even price',nf(p.breakeven,d)]])+(p.warnings||[]).map(w=>`<div class="row mute">${esc(w)}</div>`).join('');
-  b.className='big g';b.id='placeb';b.textContent=(p.live?'Buy ':'Paper buy ')+usd(p.usd)+' of '+base(prod)}
+  const lim=p.kind==='limit';
+  $('#sumg').innerHTML=rowsHtml([[lim?'Limit price (best bid)':'Price',nf(p.price,d)],...(lim?[['Waits up to',p.wait_min+' minutes']]:[]),['You get about',nf(p.size,8)+' '+esc(base(prod))],['Coinbase fee'+(lim?' if it fills':''),usd(p.fee)+' <span class="mute">('+feeP(p.fee_rate)+')</span>'],['Total','<b>'+usd(p.usd)+'</b>'],['If stop hits','<span class="dn">'+sgn(-p.max_loss)+'</span>'],['If target hits','<span class="up">'+sgn(p.target_gain)+'</span>'],['Break-even price',nf(p.breakeven,d)]])+(p.warnings||[]).map(w=>`<div class="row mute">${esc(w)}</div>`).join('');
+  b.className='big g';b.id='placeb';b.textContent=(p.live?'':'Paper ')+(lim?'limit buy ':'buy ')+usd(p.usd)+' of '+base(prod);b.textContent=b.textContent[0].toUpperCase()+b.textContent.slice(1)}
  catch(e){toast(e.message,true);b.textContent='Review order'}busy=false;b.disabled=false}
 async function place(){if(busy||!preview)return;busy=true;const b=$('#placeb');b.disabled=true;b.textContent='Placing order…';
- try{await api('/api/buy',order());closeSheet();toast(S.mode==='live'?'Order filled. Stop-loss and target are set on Coinbase.':'Paper order placed.')}catch(e){toast(e.message,true);b.disabled=false;b.textContent='Try again'}busy=false;refresh()}
-async function sell(p,btn){if(busy)return;busy=true;btn.disabled=true;btn.textContent='Selling…';
- try{const r=await api('/api/close',{product:p});closeSheet();toast(r.note||'Sold.')}catch(e){toast(e.message,true);btn.disabled=false;btn.textContent='Sell at market'}busy=false;refresh()}
+ try{const lim=OKIND==='limit';await api('/api/buy',order());closeSheet();toast(lim?'Limit buy placed. It waits up to 15 minutes for the price.':S.mode==='live'?'Order filled. Stop-loss and target are set on Coinbase.':'Paper order placed.')}catch(e){toast(e.message,true);b.disabled=false;b.textContent='Try again'}busy=false;refresh()}
+async function sell(p,btn){if(busy)return;busy=true;btn.disabled=true;btn.textContent=btn.textContent.startsWith('Cancel')?'Cancelling…':'Selling…';
+ try{const r=await api('/api/close',{product:p});closeSheet();toast(r.note||'Sold.')}catch(e){toast(e.message,true);btn.disabled=false;btn.textContent='Try again'}busy=false;refresh()}
 document.addEventListener('click',async e=>{const sb=e.target.closest('.step button');if(sb){const k=sb.parentElement.dataset.k,o=ORD[k];o.v=Math.round(Math.min(o.max,Math.max(o.min,o.v+o.st*+sb.dataset.d))*100)/100;saveOrd();sb.parentElement.querySelector('b').textContent=o.f(o.v);
   if(preview){preview=null;$('#sumg').innerHTML='<p class="empty">Settings changed. Tap Review again.</p>';const b=$('#placeb');if(b){b.id='reviewb';b.className='big';b.textContent='Review order'}}return}
+ const ok=e.target.closest('#okind button');if(ok){OKIND=ok.dataset.o;saveOrd();preview=null;if(wide.matches&&view()==='trade'&&!sheet){tkKey='';renderTicket()}else $('#shbody').innerHTML=buyHtml();return}
  if(e.target.closest('#reviewb'))return review();if(e.target.closest('#placeb'))return place();
  const sc=e.target.closest('#sellconf');if(sc)return sell(sc.dataset.p,sc);
  const so=e.target.closest('[data-sell]');if(so)return openSheet('sell',so.dataset.sell);
@@ -453,8 +472,8 @@ const VIEWS=['trade','discover','portfolio','lab','bot','account'];const view=()
 function show(){const v=view();document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);if(S)render(true)}
 addEventListener('hashchange',show);
 const MODES={live:['Live','live','Live trading: orders use real money in your Coinbase account.'],paper:['Paper','','Paper trading: real Coinbase prices and fees, but no real orders are sent.'],demo:['Demo','demo','Demo: simulated exchange, not connected to Coinbase.']};
-function posCard(p){const pl=p.unrealized||0,d=pdg(p.entry||1);return`${p.warning?`<div class="alert">${esc(p.warning)}${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div>`:''}<div class="poscard"><div class="top"><span class="mute">Your ${esc(name(p.product))}${p.paper?' · paper':''}${p.bot?' · auto':''}</span><b class="${cl(pl)}">${p.status==='pending'?'Confirming…':sgn(pl)}</b></div>
- ${p.status==='pending'?'':`<div class="kv"><span>Amount</span><span>${nf(p.size,8)} ${esc(base(p.product))}</span></div><div class="kv"><span>Bought at</span><span>${nf(p.entry,d)}</span></div><div class="kv"><span>Stop · target</span><span><span class="dn">${nf(p.stop,d)}</span> · <span class="up">${nf(p.tp,d)}</span></span></div><div class="kv"><span>Protection</span><span>${p.paper?'Watched by this app':p.bracket_id?'Live on Coinbase':'<span class="dn">Not protected</span>'}</span></div>`}</div>`}
+function posCard(p){const pl=p.unrealized||0,d=pdg(p.entry||1);return`${p.warning?`<div class="alert">${esc(p.warning)}${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div>`:''}<div class="poscard"><div class="top"><span class="mute">Your ${esc(name(p.product))}${p.paper?' · paper':''}${p.bot?' · auto':''}</span><b class="${p.status==='pending'?'':cl(pl)}">${p.status==='pending'?(p.order==='limit'?'Waiting for price':'Confirming…'):sgn(pl)}</b></div>
+ ${p.status==='pending'?(p.order==='limit'?`<div class="kv"><span>Limit buy at</span><span>${nf(p.limit,pdg(p.limit))}</span></div><div class="kv"><span>Amount</span><span>${usd(p.cost)}</span></div><div class="kv"><span>Cancels at</span><span>${hm(p.expires)} if not filled</span></div>`:''):`<div class="kv"><span>Amount</span><span>${nf(p.size,8)} ${esc(base(p.product))}</span></div><div class="kv"><span>Bought at</span><span>${nf(p.entry,d)}</span></div><div class="kv"><span>Stop · target</span><span><span class="dn">${nf(p.stop,d)}</span> · <span class="up">${nf(p.tp,d)}</span></span></div><div class="kv"><span>Protection</span><span>${p.paper?'Watched by this app':p.bracket_id?'Live on Coinbase':'<span class="dn">Not protected</span>'}</span></div>`}</div>`}
 function render(full){if(!S)return;const v=view(),m=MODES[S.mode],quote=(prod||'-USD').split('-')[1],cash=S.balances[quote]||0;
  const me=$('#mode');me.textContent=m[0];me.className='pill-badge '+m[1];
  if(v==='trade'){$('#sub').textContent=`Cash ${usd(cash)} · today ${sgn(S.realized_today)}`;
@@ -468,11 +487,11 @@ function render(full){if(!S)return;const v=view(),m=MODES[S.mode],quote=(prod||'
   if(scrub==null){$('#dpx').textContent=pr?nf(pr,d):'—';const chg=o?pr/o-1:0,de=$('#dchg');de.textContent=o?sgn(pr-o)+' ('+pct(chg)+')':'';de.className=cl(chg);$('#dwhen').textContent={30:'Past 30 minutes',60:'Past hour',180:'Past 3 hours'}[range]}
   $('#stats').innerHTML=[['Bid',q.bid?nf(q.bid,d):'—'],['Ask',q.ask?nf(q.ask,d):'—'],['Fee',nf(S.taker_fee*100,2)+'%'],['High',isFinite(hi)?nf(hi,d):'—'],['Low',isFinite(lo)?nf(lo,d):'—'],['Cash',usd(cash)]].map(r=>`<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
   const p=S.positions.find(x=>x.product===prod);$('#posarea').innerHTML=p?posCard(p):'';
-  $('#cta').innerHTML=p?(p.status==='pending'?'':`<button class="big r" data-sell="${esc(prod)}">Sell ${esc(name(prod))}</button>`):`<button class="big g" id="buyb">Buy ${esc(name(prod))}</button>`;draw()}
+  $('#cta').innerHTML=p?(p.status==='pending'?(p.order==='limit'?`<button class="big alt" id="sellconf" data-p="${esc(prod)}">Cancel limit buy</button>`:''):`<button class="big r" data-sell="${esc(prod)}">Sell ${esc(name(prod))}</button>`):`<button class="big g" id="buyb">Buy ${esc(name(prod))}</button>`;draw()}
  renderTicket();
  if(v==='portfolio'&&full){const H=S.holdings||[],tot=H.reduce((a,h)=>a+(h.usd||0),0);$('#ptotal').textContent=usd(tot);$('#addw').hidden=$('#addn').hidden=S.mode==='demo';
   $('#ptoday').innerHTML=`Cash ${usd(cash)} · realised today <span class="${cl(S.realized_today)}">${sgn(S.realized_today)}</span>`;
-  $('#ppos').innerHTML=S.positions.length?S.positions.map(p=>`<div style="padding:4px 12px 12px">${posCard(p)}${p.status==='pending'?'':`<div class="cta"><button class="big r" data-sell="${esc(p.product)}">Sell ${esc(name(p.product))}</button></div>`}</div>`).join(''):'<p class="empty">No open positions.</p>';
+  $('#ppos').innerHTML=S.positions.length?S.positions.map(p=>`<div style="padding:4px 12px 12px">${posCard(p)}${p.status==='pending'?(p.order==='limit'?`<div class="cta"><button class="big alt" id="sellconf" data-p="${esc(p.product)}">Cancel limit buy</button></div>`:''):`<div class="cta"><button class="big r" data-sell="${esc(p.product)}">Sell ${esc(name(p.product))}</button></div>`}</div>`).join(''):'<p class="empty">No open positions.</p>';
   $('#pbal').innerHTML=H.length?H.map(h=>{const pid=h.cur+'-USD',isCash=h.cur==='USD'||h.cur==='USDC',c=h.change24!=null?h.change24/100:null,go=!isCash&&(coinBy[pid]||S.market[pid]),tag=go?'button':'div';
    return`<${tag} class="hrow"${go?` data-go="${esc(pid)}"`:''}>${isCash?'<span class="ic" style="background:#2775ca">$</span>':ich(pid)}<span class="m"><b>${esc(isCash?(h.cur==='USD'?'US Dollar':'USD Coin'):(h.name||name(pid)))}</b><span>${isCash?nf(h.amount,2):amt(h.amount)} ${esc(h.cur)}</span></span><span class="v"><b>${h.usd==null?'—':usd(h.usd)}</b>${c==null?'':`<span class="chg ${c>=0?'u':'d'}">${pct(c)}</span>`}</span></${tag}>`}).join(''):'<p class="empty">No balances yet. Add money on Coinbase to get started.</p>';
   $('#phist').innerHTML=S.trades.length?S.trades.map(t=>`<div class="hrow">${ich(t.product)}<span class="m"><b>${esc(name(t.product))}${t.paper?' · paper':''}${t.bot?' · auto':''}</b><span>${esc(t.reason)} · ${esc(t.closed)}</span></span><span class="v"><b class="${cl(t.pnl)}">${sgn(t.pnl)}</b><span>fees ${usd(t.fees)}</span></span></div>`).join(''):'<p class="empty">Closed trades appear here.</p>'}
@@ -500,24 +519,40 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
 const clamp=(v,a,b,d)=>{v=parseFloat(v);return isFinite(v)?Math.min(b,Math.max(a,v)):d};
 const ema=(a,n)=>{const k=2/(n+1),o=[];let e=a[0];for(const v of a){e=v*k+e*(1-k);o.push(e)}return o};
 function rsi(a,n){const o=a.map(()=>50);let g=0,l=0;for(let i=1;i<a.length;i++){const d=a[i]-a[i-1],G=Math.max(d,0),L=Math.max(-d,0);if(i<=n){g+=G/n;l+=L/n}else{g=(g*(n-1)+G)/n;l=(l*(n-1)+L)/n}if(i>=n)o[i]=l===0?100:100-100/(1+g/l)}return o}
-function backtest(cs,o){const Cc=cs.map(c=>c.c),Hh=cs.map(c=>c.h),Ll=cs.map(c=>c.l),N=Cc.length;let ent,ex,warm;
+function regime(cs,sec,btc,days){const N=cs.length;if(!days||!btc||btc.length<days+2)return Array(N).fill(true);
+ const e=ema(btc.map(c=>c.c),days),out=[];let j=-1;
+ for(let i=0;i<N;i++){const t=cs[i].t+sec;while(j+1<btc.length&&btc[j+1].t+86400<=t)j++;out.push(j>=days&&btc[j].c>e[j])}return out}
+function backtest(cs,o,btc){const O=cs.map(c=>c.o),Hh=cs.map(c=>c.h),Ll=cs.map(c=>c.l),Cc=cs.map(c=>c.c),N=Cc.length,sec=N>1?cs[1].t-cs[0].t:3600,hc=h=>Math.max(1,Math.round(h*3600/sec));let ent,ex=null,warm;
  if(o.s==='ema'){const a=ema(Cc,o.ef),b=ema(Cc,o.es);warm=o.es;ent=i=>a[i]>b[i]&&a[i-1]<=b[i-1];ex=i=>a[i]<b[i]}
  else if(o.s==='rsi'){const r=rsi(Cc,o.rp);warm=o.rp+1;ent=i=>r[i]<o.rl;ex=i=>r[i]>o.rh}
- else{const n=o.bl,m=Math.max(2,n>>1);warm=n+1;ent=i=>{let h=-Infinity;for(let j=i-n;j<i;j++)h=Math.max(h,Hh[j]);return Cc[i]>h};ex=i=>{let l=Infinity;for(let j=i-m;j<i;j++)l=Math.min(l,Ll[j]);return Cc[i]<l}}
- let cash=1,qty=0,entry=0,cost=0,fees=0,peak=1,dd=0,wins=0,n=0;const eq=[],bh=[];
- const sell=x=>{x*=1-o.slip;const g=qty*x,f=g*o.fee;cash+=g-f;fees+=f;if(g-f>cost)wins++;n++;qty=0};
- for(let i=warm;i<N;i++){
-  if(qty){const sp=entry*(1-o.st),tp=entry*(1+o.tp);if(o.st&&Ll[i]<=sp)sell(Math.min(cs[i].o,sp));else if(o.tp&&Hh[i]>=tp)sell(Math.max(cs[i].o,tp));else if(ex(i))sell(Cc[i])}
-  else if(ent(i)&&i<N-1){const x=Cc[i]*(1+o.slip);qty=cash/(x*(1+o.fee));fees+=qty*x*o.fee;cost=cash;cash=0;entry=x}
-  const e=cash+qty*Cc[i];eq.push(e);bh.push(Cc[i]/Cc[warm]);if(e>peak)peak=e;dd=Math.max(dd,(peak-e)/peak)}
- if(qty)sell(Cc[N-1]);eq[eq.length-1]=cash;
- return{ret:cash-1,bh:Cc[N-1]/Cc[warm]-1,n,win:n?wins/n:0,dd,fees,eq,bhc:bh}}
-const opts=()=>({s:$('#strat').value,ef:clamp($('#ef').value,2,200,9)|0,es:clamp($('#es').value,3,400,21)|0,rp:clamp($('#rp').value,2,100,14)|0,rl:clamp($('#rl').value,1,50,30),rh:clamp($('#rh').value,50,99,70),bl:clamp($('#bl').value,3,300,30)|0,st:clamp($('#bst').value,0,30,3)/100,tp:clamp($('#btp').value,0,50,10)/100,fee:clamp($('#bfee').value,0,2,.6)/100,slip:clamp($('#bslip').value,0,1,.05)/100});
+ else if(o.s==='brk'){const n=o.bl,m=Math.max(2,n>>1);warm=n+1;ent=i=>{let h=-Infinity;for(let j=i-n;j<i;j++)h=Math.max(h,Hh[j]);return Cc[i]>h};ex=i=>{let l=Infinity;for(let j=i-m;j<i;j++)l=Math.min(l,Ll[j]);return Cc[i]<l}}
+ else if(o.s==='dip'){const n=hc(24);warm=n+1;ent=i=>{let h=-Infinity;for(let j=i-n;j<i;j++)h=Math.max(h,Hh[j]);return Cc[i]<=h*(1-o.dx)&&Cc[i]>O[i]}}
+ else{const n=hc(o.mh);warm=n+1;ent=i=>{if(!(Cc[i]>=Cc[i-n]*(1+o.mx)))return false;for(let j=i-n;j<i;j++)if(Cc[j]>Cc[i])return false;return true}}
+ const ok=regime(cs,sec,btc,o.filt),lmt=o.fill==='lmt',TK=o.fee,fe=lmt?o.mk:o.fee,ftp=lmt?o.mk:o.fee,hold=o.hold?hc(o.hold):0;
+ let E=1,E0=1,pos=false,px=0,k=0,n=0,wins=0,fees=0,peak=1,dd=0;const eq=[],bh=[];
+ const close=(x,fx)=>{const u=E0/(px*(1+fe)),f=u*x*fx;fees+=E0*fe/(1+fe)+f;E=u*x-f;n++;if(E>E0)wins++;pos=false};
+ const mark=i=>{const e=pos?E0/(px*(1+fe))*Cc[i]:E;eq.push(e);bh.push(Cc[i]/Cc[warm]);if(e>peak)peak=e;dd=Math.max(dd,(peak-e)/peak)};
+ let i=warm;
+ while(i<N){
+  if(pos){const first=i===k,sp=px*(1-o.st),tq=px*(1+o.tp);
+   if(o.st&&Ll[i]<=sp)close((first?sp:Math.min(O[i],sp))*(1-o.slip),TK);
+   else if(!first){if(o.tp&&Hh[i]>=tq)close(Math.max(O[i],tq),ftp);else if(ex&&ex(i))close(Cc[i]*(1-o.slip),TK);else if(hold&&i-k>=hold)close(Cc[i]*(1-o.slip),TK)}}
+  else if(ent(i)&&ok[i]&&i<N-1){
+   if(!lmt){pos=true;px=Cc[i]*(1+o.slip);k=i;E0=E;mark(i);i++;continue}
+   if(Ll[i+1]<Cc[i]){mark(i);pos=true;px=Cc[i];k=i+1;E0=E;i++;continue}}
+  mark(i);i++}
+ if(pos)close(Cc[N-1]*(1-o.slip),TK);eq[eq.length-1]=E;
+ return{ret:E-1,bh:Cc[N-1]/Cc[warm]-1,n,win:n?wins/n:0,dd,fees,eq,bhc:bh}}
+const opts=()=>({s:$('#strat').value,ef:clamp($('#ef').value,2,200,9)|0,es:clamp($('#es').value,3,400,21)|0,rp:clamp($('#rp').value,2,100,14)|0,rl:clamp($('#rl').value,1,50,30),rh:clamp($('#rh').value,50,99,70),bl:clamp($('#bl').value,3,300,30)|0,
+ dx:clamp($('#dx').value,1,30,5)/100,mx:clamp($('#mx').value,.5,30,2)/100,mh:clamp($('#mh').value,1,48,4)|0,st:clamp($('#bst').value,0,30,3)/100,tp:clamp($('#btp').value,0,50,10)/100,hold:clamp($('#bhold').value,0,168,0)|0,
+ filt:+$('#bfilt').value,fill:$('#bfill').value,fee:clamp($('#bfee').value,0,2,.6)/100,mk:clamp($('#bmk').value,0,2,.4)/100,slip:clamp($('#bslip').value,0,1,.05)/100});
+const needExit=o=>(o.s==='dip'||o.s==='mom')&&!o.tp&&!o.hold;
+const btcFor=async o=>o.filt?await hist('BTC-USD','ONE_DAY'):null;
 let lastRes=null,labReady=false;const eqSvg=$('#eq'),HIST={};
 const labCoins=n=>TOPMODE?COINS.filter(c=>c.vol24>=MINVOL).slice(0,n).map(c=>c.id):S.products.slice(0,n);
 function labInit(){if(labReady||!S)return;const list=labCoins(40);if(!list.length)return;
  $('#bcoin').innerHTML=list.map(p=>`<option value="${esc(p)}">${esc(name(p))} (${esc(base(p))})</option>`).join('');if(list.includes(prod))$('#bcoin').value=prod;
- $('#bfee').value=(S.taker_fee*100).toFixed(2);labReady=!TOPMODE||COINS.length>0}
+ $('#bfee').value=(S.taker_fee*100).toFixed(2);$('#bmk').value=((S.maker_fee??S.taker_fee)*100).toFixed(2);labReady=!TOPMODE||COINS.length>0}
 async function hist(p,g){const k=p+'|'+g;if(!HIST[k])HIST[k]=await api('/api/history?product='+encodeURIComponent(p)+'&granularity='+g);return HIST[k]}
 function drawEq(){const r=lastRes;if(!r)return;const W=eqSvg.clientWidth,H=eqSvg.clientHeight;if(!W)return;eqSvg.setAttribute('viewBox',`0 0 ${W} ${H}`);
  const all=r.eq.concat(r.bhc);let lo=Math.min(...all),hi=Math.max(...all);const pd=(hi-lo)*.1||.01;lo-=pd;hi+=pd;
@@ -534,15 +569,16 @@ function showRes(r,title){lastRes=r;$('#rtitle').textContent=title;drawEq();
  $('#rfigs').innerHTML=F.map(f=>`<div class="tile" style="background:var(--fill2)"><span>${f[0]}</span><b class="${f[2]}">${esc(f[1])}</b></div>`).join('')}
 function verdict(head,body){const v=$('#verdict');v.hidden=false;v.innerHTML=`<b>${esc(head)}</b>${esc(body)}`}
 const granTxt=()=>$('#bgran').selectedOptions[0].text;
-async function runOne(){const o=opts(),p=$('#bcoin').value,g=$('#bgran').value,b=$('#runb');if(!p)return;b.disabled=true;b.textContent='Loading real prices…';
- try{const cs=await hist(p,g);if(cs.length<60)throw new Error('Coinbase doesn’t have enough price history for this coin yet.');const r=backtest(cs,o),days=Math.round((cs.at(-1).t-cs[0].t)/86400);
+async function runOne(){const o=opts(),p=$('#bcoin').value,g=$('#bgran').value,b=$('#runb');if(!p)return;if(needExit(o)){verdict('Add a way out','This rule has no sell signal of its own. Set a take-profit or a “Sell after” time.');return}b.disabled=true;b.textContent='Loading real prices…';
+ try{const cs=await hist(p,g),btc=await btcFor(o);if(cs.length<60)throw new Error('Coinbase doesn’t have enough price history for this coin yet.');const r=backtest(cs,o,btc),days=Math.round((cs.at(-1).t-cs[0].t)/86400);
   showRes(r,`${name(p)} · ${granTxt()}`);$('#many').hidden=true;
   r.ret>0&&r.ret>r.bh?verdict('Made money and beat buy-and-hold',`${pct(r.ret)} after ${r.n} trades and ${nf(r.fees*100,2)}% in fees over ${days} days. One coin and one period can be luck, so press “Test on top 10 coins” to see if it holds up.`)
   :r.ret>0?verdict('Made money, but holding did better',`The rule made ${pct(r.ret)}, but simply buying and holding made ${pct(r.bh)}. Trading added risk and fees without adding profit.`)
   :verdict('Lost money on real prices',`${pct(r.ret)} after ${r.n} trades over ${days} days. Fees alone cost ${nf(r.fees*100,2)}%. Try fewer, bigger trades (longer candles or slower settings), or don’t trade this rule.`)}
  catch(e){verdict('Couldn’t load prices',e.message)}b.disabled=false;b.textContent='Run backtest'}
-async function runMany(){const o=opts(),g=$('#bgran').value,b=$('#manyb'),list=labCoins(10),rs=[];if(!list.length)return;b.disabled=$('#runb').disabled=true;
- for(let i=0;i<list.length;i++){b.textContent=`Testing ${i+1} of ${list.length}…`;try{const cs=await hist(list[i],g);if(cs.length>=60)rs.push({p:list[i],r:backtest(cs,o)})}catch(e){}}
+async function runMany(){const o=opts(),g=$('#bgran').value,b=$('#manyb'),list=labCoins(10),rs=[];if(!list.length)return;if(needExit(o)){verdict('Add a way out','This rule has no sell signal of its own. Set a take-profit or a “Sell after” time.');return}b.disabled=$('#runb').disabled=true;
+ let btc=null;try{btc=await btcFor(o)}catch(e){}
+ for(let i=0;i<list.length;i++){b.textContent=`Testing ${i+1} of ${list.length}…`;try{const cs=await hist(list[i],g);if(cs.length>=60)rs.push({p:list[i],r:backtest(cs,o,btc)})}catch(e){}}
  b.disabled=$('#runb').disabled=false;b.textContent='Test on top 10 coins';if(!rs.length){verdict('Couldn’t load prices','Try again in a minute.');return}
  rs.sort((a,b)=>b.r.ret-a.r.ret);const wins=rs.filter(x=>x.r.ret>0).length,beat=rs.filter(x=>x.r.ret>x.r.bh).length,avg=rs.reduce((a,x)=>a+x.r.ret,0)/rs.length,bh=rs.reduce((a,x)=>a+x.r.bh,0)/rs.length;
  showRes(rs[0].r,`Best coin: ${name(rs[0].p)} · ${granTxt()}`);$('#many').hidden=false;$('#mtitle').textContent=`Made money on ${wins} of ${rs.length} coins · average ${pct(avg)}, buy and hold ${pct(bh)}`;
@@ -550,19 +586,20 @@ async function runMany(){const o=opts(),g=$('#bgran').value,b=$('#manyb'),list=l
  avg>0&&beat>=rs.length/2?verdict('Worth paper trading',`It made money on ${wins} of ${rs.length} coins and beat buy-and-hold on ${beat}. Past prices don’t guarantee the future: paper trade it for a couple of weeks before using real money.`)
  :avg>0?verdict('Profitable, but holding did better',`Average ${pct(avg)} against ${pct(bh)} for simply holding. It beat holding on only ${beat} of ${rs.length} coins.`)
  :verdict('Loses money on most coins',`Average ${pct(avg)} across ${rs.length} coins after fees. Try other settings or longer candles. Don’t trade this rule with real money as it is.`)}
-$('#strat').addEventListener('change',()=>document.querySelectorAll('[data-s]').forEach(el=>el.hidden=el.dataset.s!==$('#strat').value));
+$('#strat').addEventListener('change',()=>{const v=$('#strat').value;document.querySelectorAll('[data-s]').forEach(el=>el.hidden=el.dataset.s!==v);
+ if((v==='dip'||v==='mom')&&!+$('#bhold').value){$('#bhold').value=24;if(+$('#btp').value>5)$('#btp').value=v==='dip'?5:2}});
 $('#runb').addEventListener('click',runOne);$('#manyb').addEventListener('click',runMany);
 
 // ---------- auto-trader
 let BV=null,bDirty=false,bBusy=false;
-const BF=['rule','ef','es','rp','rl','rh','bl','granularity','usd','stop_pct','tp_pct','max_trades','max_open','loss_limit'];
+const BF=['rule','ef','es','rp','rl','rh','bl','dip_x','mom_x','mom_h','granularity','usd','stop_pct','tp_pct','hold_h','filt','fill','max_trades','max_open','loss_limit'];
 const ACT={buy:'B',sell:'S',hold:'H',wait:'·',skip:'–',error:'!',stop:'■',on:'✓',off:'○',paused:'Ⅱ'};
 const bToggleRows=()=>document.querySelectorAll('[data-bs]').forEach(el=>el.hidden=el.dataset.bs!==$('#b_rule').value);
 function bFill(c){for(const k of BF)$('#b_'+k).value=c[k];bToggleRows();
  const list=[...new Set([...(TOPMODE?COINS.filter(x=>x.vol24>=MINVOL).slice(0,10).map(x=>x.id):S?S.products:[]),...c.coins])];
  $('#bcoins').innerHTML=list.map(p=>`<label class="row">${ich(p)}<span class="l">${esc(name(p))} <span class="mute">${esc(base(p))}</span></span><input type="checkbox" class="ck" value="${esc(p)}" ${c.coins.includes(p)?'checked':''}></label>`).join('')||'<p class="empty">Loading coins…</p>';bCount()}
 const bCount=()=>{$('#bcount').textContent='· '+document.querySelectorAll('#bcoins .ck:checked').length+' of up to 10 picked'};
-function bForm(){const o={};for(const k of BF)o[k]=['rule','granularity'].includes(k)?$('#b_'+k).value:parseFloat($('#b_'+k).value);o.coins=[...document.querySelectorAll('#bcoins .ck:checked')].map(x=>x.value);return o}
+function bForm(){const o={};for(const k of BF)o[k]=['rule','granularity','fill'].includes(k)?$('#b_'+k).value:parseFloat($('#b_'+k).value);o.coins=[...document.querySelectorAll('#bcoins .ck:checked')].map(x=>x.value);return o}
 function renderBot(){const b=BV;if(!b)return;const c=b.config,on=c.enabled;
  const mb=$('#bmodeb');mb.textContent=b.mode==='live'?'Real money':b.mode==='paused'?'Paused':'Paper';mb.className='pill-badge '+(b.mode==='live'?'live':'');
  $('#bon').checked=on;const st=$('#bstate');st.textContent=on?(b.mode==='paused'?'On, but paused':'On'):'Off';st.className='bstate'+(on&&b.mode!=='paused'?' on':'');
@@ -586,7 +623,8 @@ $('#bclose').addEventListener('click',()=>{if(confirm('Sell every open auto-trad
 document.addEventListener('input',e=>{if(e.target.closest('[data-view=bot] .group')&&e.target.id!=='bon'){bDirty=true;if(e.target.id==='b_rule')bToggleRows();if(e.target.classList.contains('ck'))bCount()}});
 document.addEventListener('change',e=>{if(e.target.id==='b_rule'){bDirty=true;bToggleRows()}});
 $('#tobot').addEventListener('click',async()=>{const o=opts(),g=$('#bgran').value;if(!BV)await loadBot();if(!BV)return;
- const c={...BV.config,rule:o.s,ef:o.ef,es:o.es,rp:o.rp,rl:o.rl,rh:o.rh,bl:o.bl,granularity:g==='FIVE_MINUTE'?'FIFTEEN_MINUTE':g,stop_pct:o.st*100||BV.config.stop_pct,tp_pct:o.tp*100||BV.config.tp_pct};
+ const c={...BV.config,rule:o.s,ef:o.ef,es:o.es,rp:o.rp,rl:o.rl,rh:o.rh,bl:o.bl,dip_x:+(o.dx*100).toFixed(2),mom_x:+(o.mx*100).toFixed(2),mom_h:o.mh,granularity:g==='FIVE_MINUTE'?'FIFTEEN_MINUTE':g,
+  stop_pct:+(o.st*100).toFixed(2)||BV.config.stop_pct,tp_pct:+(o.tp*100).toFixed(2)||50,hold_h:o.hold,filt:o.filt,fill:o.fill==='lmt'?'limit':'market'};
  bFill(c);bDirty=true;location.hash='#bot';toast(g==='FIVE_MINUTE'?'Copied. The auto-trader uses 15-minute candles at the shortest. Press Save settings.':'Copied. Check the coins, then press Save settings.')});
 setInterval(()=>{if(!document.hidden&&view()==='bot')loadBot()},15000);
 wide.addEventListener('change',()=>{closeSheet();render(true)});

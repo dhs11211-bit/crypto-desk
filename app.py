@@ -124,11 +124,26 @@ class FakeExchange:
         for p in self.px:
             for _ in range(min(steps, 500)):
                 self.px[p] *= math.exp(random.gauss(0, 0.0006))
-        for o in self.orders.values():  # resting brackets
-            if o["status"] == "OPEN":
-                px = self.px[o["product_id"]]
-                if px >= o["tp"] or px <= o["sl"]:
-                    self._fill_sell(o, px)
+        for o in self.orders.values():  # resting brackets and limit buys
+            if o["status"] != "OPEN":
+                continue
+            px = self.px[o["product_id"]]
+            if o["side"] == "BUY" and px < o["limit"]:
+                self._fill_buy(o, o["limit"])
+            elif o["side"] == "SELL" and (px >= o["tp"] or px <= o["sl"]):
+                self._fill_sell(o, px)
+
+    def _fill_buy(self, o, px):
+        size = float(o["size"])
+        value = size * px
+        fee = value * 0.004
+        if value + fee > self.bal["USD"]:
+            o["status"] = "CANCELLED"
+            return
+        base = o["product_id"].split("-")[0]
+        self.bal["USD"] -= value + fee
+        self.bal[base] = self.bal.get(base, 0) + size
+        o.update(status="FILLED", filled_size=str(size), average_filled_price=str(px), filled_value=str(value), total_fees=str(fee))
 
     def _fill_sell(self, o, px):
         base = o["product_id"].split("-")[0]
@@ -161,7 +176,7 @@ class FakeExchange:
 
     def get_public_candles(self, product_id, start, end, granularity):
         self._tick()
-        step = {"ONE_MINUTE": 60, "FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600}.get(granularity, 60)
+        step = {"ONE_MINUTE": 60, "FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600, "ONE_DAY": 86400}.get(granularity, 60)
         n = max(1, min(350, (int(end) - int(start)) // step))
         k = math.sqrt(step / 60)
         r, p, out = random.Random(product_id + str(int(end) // 3600)), self.px[product_id], []
@@ -188,6 +203,13 @@ class FakeExchange:
         self.bal[base] = self.bal.get(base, 0) + size
         oid = self._new(product_id=product_id, side="BUY")
         self.orders[oid].update(status="FILLED", filled_size=str(size), average_filled_price=str(px), filled_value=str(q - fee), total_fees=str(fee))
+        return {"success": True, "success_response": {"order_id": oid}}
+
+    def limit_order_gtc_buy(self, client_order_id, product_id, base_size, limit_price, post_only=False):
+        self._tick()
+        if post_only and float(limit_price) >= self.px[product_id] * 1.0001:
+            return {"success": False, "error_response": {"message": "Post-only order would cross the book"}}
+        oid = self._new(product_id=product_id, side="BUY", size=base_size, limit=float(limit_price))
         return {"success": True, "success_response": {"order_id": oid}}
 
     def market_order_sell(self, client_order_id, product_id, base_size):
@@ -445,6 +467,15 @@ def taker_fee():
     return cached("fee", 600, get)
 
 
+def maker_fee():
+    def get():
+        try:
+            return f(d(client.get_transaction_summary()).get("fee_tier", {}).get("maker_fee_rate"), 0.004)
+        except Exception:
+            return 0.004
+    return cached("mfee", 600, get)
+
+
 def fee_tier():
     try:
         return cached("tier", 600, lambda: d(client.get_transaction_summary()).get("fee_tier", {}))
@@ -526,6 +557,8 @@ def finalize_buy(pos):
     if size <= 0:
         STATE["positions"].pop(pos["product"], None)
         save_state()
+        if pos.get("bot"):
+            bot_log(pos["product"], "skip", f"Limit buy at {pos.get('limit', 0):,.6g} didn't fill in time, so it was cancelled. No money was spent.")
         return
     entry = f(o.get("average_filled_price"))
     fees = f(o.get("total_fees"))
@@ -540,13 +573,24 @@ def sync_positions(q):
     for pos in list(STATE["positions"].values()):
         try:
             if pos["paper"]:
+                if pos.get("status") == "pending":
+                    paper_limit_check(pos, q)
+                    continue
                 bid = q.get(pos["product"], {}).get("bid")
-                if bid and (bid <= pos["stop"] or bid >= pos["tp"]):
+                if bid and bid <= pos["stop"]:
                     value = pos["size"] * bid
                     fee = value * taker_fee()
-                    record_trade(pos, bid, value - fee, fee, "Stop-loss" if bid <= pos["stop"] else "Take-profit")
+                    record_trade(pos, bid, value - fee, fee, "Stop-loss")
+                elif bid and bid >= pos["tp"]:  # the take-profit is a resting limit order, so it pays the lower maker fee
+                    value = pos["size"] * pos["tp"]
+                    fee = value * maker_fee()
+                    record_trade(pos, pos["tp"], value - fee, fee, "Take-profit")
                 continue
             if pos.get("status") == "pending":
+                if pos.get("order") == "limit" and time.time() > pos.get("expires", 0) and not pos.get("cancel_sent"):
+                    client.cancel_orders(order_ids=[pos["buy_id"]])
+                    pos["cancel_sent"] = True
+                    save_state()
                 finalize_buy(pos)
                 continue
             if pos.get("bracket_id"):
@@ -564,6 +608,36 @@ def sync_positions(q):
                 protect(pos)  # retry a bracket that failed to place
         except Exception as e:  # keep the app running if one call fails
             pos["sync_error"] = str(e)[:200]
+
+
+def paper_fill(pos, price, fee_rate):
+    usd = pos["cost"]
+    fee = usd * fee_rate
+    pos.update(size=(usd - fee) / price, entry=price, fees=fee, status="open", stop=price * (1 - pos["stop_pct"]), tp=price * (1 + pos["tp_pct"]))
+
+
+def paper_limit_check(pos, q):
+    """A paper limit buy fills once the market trades below its price (1-minute lows since it was placed), else expires."""
+    pid, now_t = pos["product"], time.time()
+    ask = q.get(pid, {}).get("ask") or 0
+    filled = 0 < ask < pos["limit"]
+    if not filled and now_t - pos.get("checked", 0) >= 20:
+        pos["checked"] = now_t
+        try:
+            raw = d(client.get_public_candles(product_id=pid, start=str(int(pos["placed"])), end=str(int(now_t)), granularity="ONE_MINUTE")).get("candles", [])
+            filled = any(int(c["start"]) >= pos["placed"] and f(c["low"]) < pos["limit"] for c in raw)
+        except Exception:
+            pass
+    if filled:
+        paper_fill(pos, pos["limit"], maker_fee())
+        save_state()
+        if pos.get("bot"):
+            bot_log(pid, "buy", f"Limit buy filled at {pos['entry']:,.6g} (paper). Stop {pos['stop']:,.6g}, target {pos['tp']:,.6g}.")
+    elif now_t > pos["expires"]:
+        STATE["positions"].pop(pid, None)
+        save_state()
+        if pos.get("bot"):
+            bot_log(pid, "skip", f"Limit buy at {pos['limit']:,.6g} didn't fill in time, so it was cancelled. No money was spent.")
 
 
 def check_buy(pid, usd, stop_pct, tp_pct, paper):
@@ -781,7 +855,7 @@ def status():
                 p["unrealized"] = round(pos["size"] * bid * (1 - fee) - pos["cost"], 2)
             positions.append(p)
         paper = not LIVE
-        return jsonify(mode="demo" if DEMO else ("live" if LIVE else "paper"), quotes=q, balances=bal, fee_tier=fee_tier(), taker_fee=fee,
+        return jsonify(mode="demo" if DEMO else ("live" if LIVE else "paper"), quotes=q, balances=bal, fee_tier=fee_tier(), taker_fee=fee, maker_fee=maker_fee(),
                        positions=positions, trades=STATE["trades"][:50], products=visible(request.args.get("also")),
                        market={m["id"]: m for m in market()}, holdings=holdings(bal),
                        limits={"max_order_usd": MAX_ORDER_USD, "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD},
@@ -869,7 +943,7 @@ def candles():
     return jsonify(sorted(cs, key=lambda c: c["t"]))
 
 
-HISTORY = {"FIVE_MINUTE": (300, 14), "FIFTEEN_MINUTE": (900, 30), "ONE_HOUR": (3600, 90)}  # candle seconds, days of history
+HISTORY = {"FIVE_MINUTE": (300, 14), "FIFTEEN_MINUTE": (900, 30), "ONE_HOUR": (3600, 90), "ONE_DAY": (86400, 300)}  # candle seconds, days of history
 
 
 @app.get("/api/history")
@@ -895,7 +969,10 @@ def history():
 
 def read_order_args():
     b = request.get_json(force=True) or {}
-    return b.get("product", ""), round(f(b.get("usd")), 2), f(b.get("stop_pct")) / 100, f(b.get("tp_pct")) / 100
+    return b.get("product", ""), round(f(b.get("usd")), 2), f(b.get("stop_pct")) / 100, f(b.get("tp_pct")) / 100, b.get("kind") == "limit"
+
+
+LIMIT_WAIT = 15 * 60  # a manual limit buy waits this long for the price, then is cancelled
 
 
 def thin_warning(pid):
@@ -913,12 +990,22 @@ def coins():
 
 @app.post("/api/preview")
 def preview():
-    pid, usd, stop_pct, tp_pct = read_order_args()
+    pid, usd, stop_pct, tp_pct, limit = read_order_args()
     with LOCK:
         err = check_buy(pid, usd, stop_pct, tp_pct, not LIVE)
         if err:
             return jsonify(error=err), 400
-        ask = quotes(pid)[pid]["ask"]
+        q = quotes(pid)[pid]
+        if limit:  # waits at today's best bid; pays the maker fee if it fills
+            if LIVE and usd > balances().get(pid.split("-")[1], 0):
+                return jsonify(error="Not enough cash in your Coinbase account for this order. Add money on Coinbase first."), 400
+            px, mk, tk = q["bid"], maker_fee(), taker_fee()
+            fee, size = usd * mk, usd * (1 - mk) / q["bid"]
+            stop, tp = px * (1 - stop_pct), px * (1 + tp_pct)
+            return jsonify(usd=usd, fee=fee, size=size, price=px, stop=stop, tp=tp, max_loss=round(usd - size * stop * (1 - tk), 2),
+                           target_gain=round(size * tp * (1 - mk) - usd, 2), breakeven=usd / (size * (1 - mk)), live=LIVE, kind="limit",
+                           fee_rate=mk, wait_min=LIMIT_WAIT // 60, warnings=thin_warning(pid))
+        ask = q["ask"]
         if LIVE:  # Coinbase's own quote: exact fee, and it checks your balance
             r = d(client.preview_market_order_buy(product_id=pid, quote_size=round_to(usd, product(pid)["quote_increment"])))
             errs = [str(x) for x in r.get("errs") or []]
@@ -933,27 +1020,44 @@ def preview():
             size = (usd - fee) / ask
         stop, tp = ask * (1 - stop_pct), ask * (1 + tp_pct)
         loss = usd - size * stop * (1 - taker_fee())
-        gain = size * tp * (1 - taker_fee()) - usd
+        gain = size * tp * (1 - maker_fee()) - usd
         return jsonify(usd=usd, fee=fee, size=size, price=ask, stop=stop, tp=tp, max_loss=round(loss, 2), target_gain=round(gain, 2),
-                       breakeven=usd / (size * (1 - taker_fee())), live=LIVE, warnings=(r.get("warning") or []) + thin_warning(pid))
+                       breakeven=usd / (size * (1 - taker_fee())), live=LIVE, kind="market", fee_rate=taker_fee(),
+                       warnings=(r.get("warning") or []) + thin_warning(pid))
 
 
-def open_position(pid, usd, stop_pct, tp_pct, bot=False):
-    """Buy at market, then protect with a stop-loss and take-profit. Returns (position, None) or (None, error). Hold LOCK."""
+def open_position(pid, usd, stop_pct, tp_pct, bot=False, limit=False, wait_s=LIMIT_WAIT):
+    """Buy, then protect with a stop-loss and take-profit. Returns (position, None) or (None, error). Hold LOCK.
+    Market: fills now at the ask (taker fee). Limit: waits at the best bid for up to wait_s seconds (maker fee), then is cancelled."""
     paper = not LIVE
     err = check_buy(pid, usd, stop_pct, tp_pct, paper)
     if err:
         return None, err
-    pos = {"product": pid, "paper": paper, "opened": now_str(), "stop_pct": stop_pct, "tp_pct": tp_pct, "bot": bot}
+    pos = {"product": pid, "paper": paper, "opened": now_str(), "opened_ts": time.time(), "stop_pct": stop_pct, "tp_pct": tp_pct, "bot": bot,
+           "order": "limit" if limit else "market", "cost": usd}
+    q = quotes(pid)[pid]
     if paper:
-        ask = quotes(pid)[pid]["ask"]
-        fee = usd * taker_fee()
-        pos.update(size=(usd - fee) / ask, entry=ask, cost=usd, fees=fee, status="open", stop=ask * (1 - stop_pct), tp=ask * (1 + tp_pct))
+        if limit:
+            pos.update(status="pending", limit=q["bid"], placed=time.time(), expires=time.time() + wait_s, size=0, entry=0, fees=0, stop=0, tp=0)
+        else:
+            paper_fill(pos, q["ask"], taker_fee())
         STATE["positions"][pid] = pos
         save_state()
         return pos, None
     if usd > balances().get(pid.split("-")[1], 0):
         return None, "Not enough cash in your Coinbase account for this order."
+    if limit:
+        p = product(pid)
+        price = floor_to(q["bid"], p.get("price_increment") or p["quote_increment"])
+        size = floor_to(usd / (1 + maker_fee()) / f(price), p["base_increment"])
+        r = d(client.limit_order_gtc_buy(client_order_id=str(uuid.uuid4()), product_id=pid, base_size=size, limit_price=price, post_only=True))
+        if not r.get("success"):
+            return None, order_error(r)
+        pos.update(buy_id=r["success_response"]["order_id"], status="pending", limit=f(price), placed=time.time(), expires=time.time() + wait_s,
+                   size=0, entry=0, fees=0, stop=0, tp=0)
+        STATE["positions"][pid] = pos
+        save_state()
+        return pos, None
     r = d(client.market_order_buy(client_order_id=str(uuid.uuid4()), product_id=pid, quote_size=round_to(usd, product(pid)["quote_increment"])))
     if not r.get("success"):
         return None, order_error(r)
@@ -967,9 +1071,9 @@ def open_position(pid, usd, stop_pct, tp_pct, bot=False):
 
 @app.post("/api/buy")
 def buy():
-    pid, usd, stop_pct, tp_pct = read_order_args()
+    pid, usd, stop_pct, tp_pct, limit = read_order_args()
     with LOCK:
-        pos, err = open_position(pid, usd, stop_pct, tp_pct)
+        pos, err = open_position(pid, usd, stop_pct, tp_pct, limit=limit)
         if err:
             return jsonify(error=err), 400
         return jsonify(ok=True, position=pos)
@@ -993,7 +1097,19 @@ def close_position(pid, reason="Manual"):
     if not pos:
         return None, ("No open position in that coin.", 400)
     if pos.get("status") == "pending":
-        return None, ("The buy hasn't confirmed yet. Try again in a few seconds.", 400)
+        if pos.get("order") != "limit":
+            return None, ("The buy hasn't confirmed yet. Try again in a few seconds.", 400)
+        if pos["paper"]:
+            STATE["positions"].pop(pid, None)
+            save_state()
+            return {"ok": True, "note": "Limit buy cancelled. No money was spent."}, None
+        client.cancel_orders(order_ids=[pos["buy_id"]])
+        pos["cancel_sent"] = True
+        wait_order(pos["buy_id"], 5)
+        finalize_buy(pos)
+        if pid in STATE["positions"]:
+            return {"ok": True, "note": "Part of the limit buy filled before the cancel. That part is now an open position with its stop-loss."}, None
+        return {"ok": True, "note": "Limit buy cancelled. No money was spent."}, None
     if pos["paper"]:
         bid = quotes(pid)[pid]["bid"]
         value = pos["size"] * bid
@@ -1045,9 +1161,10 @@ def close():
 BOT_LIVE = env_bool("BOT_LIVE")      # the bot only uses real money if this AND LIVE_TRADING are on
 BOT_KEY = os.getenv("BOT_KEY", "")   # shared secret the scheduler sends in X-Bot-Key
 BOT_GRANS = {"FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600}
-BOT_DEFAULTS = {"enabled": False, "rule": "ema", "ef": 9, "es": 21, "rp": 14, "rl": 30, "rh": 70, "bl": 30, "granularity": "ONE_HOUR",
-                "coins": ["BTC-USD", "ETH-USD", "SOL-USD"], "usd": 20, "stop_pct": 3, "tp_pct": 10, "max_trades": 3, "max_open": 1,
-                "loss_limit": 10}
+BOT_RULES = ("ema", "rsi", "brk", "dip", "mom")
+BOT_DEFAULTS = {"enabled": False, "rule": "ema", "ef": 9, "es": 21, "rp": 14, "rl": 30, "rh": 70, "bl": 30, "dip_x": 5, "mom_x": 2, "mom_h": 4,
+                "granularity": "ONE_HOUR", "coins": ["BTC-USD", "ETH-USD", "SOL-USD"], "usd": 20, "stop_pct": 3, "tp_pct": 10, "hold_h": 0,
+                "filt": 0, "fill": "market", "max_trades": 3, "max_open": 1, "loss_limit": 10}
 BOT = {"config": dict(BOT_DEFAULTS), "seen": {}, "log": [], "last_run": "", "stopped_day": ""}
 BOT.update({k: v for k, v in store.load_bot().items() if k in BOT})
 BOT["config"] = {**BOT_DEFAULTS, **BOT["config"]}
@@ -1057,8 +1174,11 @@ def bot_clean(c):
     """Clamp settings to safe ranges, whatever the browser sent."""
     out = dict(BOT["config"])
     num = lambda k, lo, hi, cast=float: cast(min(hi, max(lo, f(c.get(k, out[k]), out[k]))))
-    out.update(rule=c.get("rule") if c.get("rule") in ("ema", "rsi", "brk") else out["rule"],
+    out.update(rule=c.get("rule") if c.get("rule") in BOT_RULES else out["rule"],
                granularity=c.get("granularity") if c.get("granularity") in BOT_GRANS else out["granularity"],
+               fill=c.get("fill") if c.get("fill") in ("market", "limit") else out["fill"],
+               filt=int(f(c.get("filt", out["filt"]))) if int(f(c.get("filt", out["filt"]))) in (0, 20, 50) else out["filt"],
+               dip_x=num("dip_x", 1, 30), mom_x=num("mom_x", 0.5, 30), mom_h=num("mom_h", 1, 48, int), hold_h=num("hold_h", 0, 168, int),
                ef=num("ef", 2, 200, int), es=num("es", 3, 400, int), rp=num("rp", 2, 100, int), rl=num("rl", 1, 50), rh=num("rh", 50, 99),
                bl=num("bl", 3, 250, int), usd=round(num("usd", 1, MAX_ORDER_USD), 2), stop_pct=num("stop_pct", 0.5, 20), tp_pct=num("tp_pct", 0.5, 50),
                max_trades=num("max_trades", 1, 20, int), max_open=num("max_open", 1, 5, int), loss_limit=round(num("loss_limit", 1, DAILY_LOSS_LIMIT_USD), 2))
@@ -1112,13 +1232,40 @@ def closed_candles(pid, gran):
     return [c for c in cs if c["t"] + sec <= end]  # drop the candle that is still forming
 
 
-def bot_signals(cs, c):
+def btc_trend(days):
+    """(ok to buy?, why): Bitcoin's last completed daily close against its `days`-day average. Cached for 10 minutes."""
+    def get():
+        end = int(time.time())
+        raw = d(client.get_public_candles(product_id="BTC-USD", start=str(end - 300 * 86400), end=str(end), granularity="ONE_DAY")).get("candles", [])
+        cs = sorted(((int(x["start"]), f(x["close"])) for x in raw))
+        return [c for t, c in cs if t + 86400 <= end]
+    closes = cached("btcday", 600, get)
+    if len(closes) < days + 2:
+        return True, "Not enough Bitcoin history for the market filter, so it was skipped"
+    avg = ema_py(closes, days)[-1]
+    up = closes[-1] > avg
+    return up, f"Bitcoin {closes[-1]:,.0f} is {'above' if up else 'below'} its {days}-day average of {avg:,.0f}"
+
+
+def bot_signals(cs, c, gran="ONE_HOUR"):
     """(buy?, sell?, why) on the last completed candle, exactly as the Lab's backtest decides."""
     close = [x["c"] for x in cs]
-    warm = {"ema": c["es"], "rsi": c["rp"] + 1, "brk": c["bl"] + 1}[c["rule"]]
+    per_h = 3600 / BOT_GRANS[gran]
+    n24, nm = max(1, round(24 * per_h)), max(1, round(c["mom_h"] * per_h))
+    warm = {"ema": c["es"], "rsi": c["rp"] + 1, "brk": c["bl"] + 1, "dip": n24 + 1, "mom": nm + 1}[c["rule"]]
     if len(close) < warm + 2:
         return False, False, "Not enough price history yet."
     px = close[-1]
+    if c["rule"] == "dip":
+        hi = max(x["h"] for x in cs[-1 - n24:-1])
+        drop = 1 - px / hi
+        green = px > cs[-1]["o"]
+        return drop >= c["dip_x"] / 100 and green, False, \
+            f"Price {px:,.6g} is {drop * 100:.1f}% below the 24h high of {hi:,.6g} (buy at {c['dip_x']:g}% down on a green candle; last candle {'green' if green else 'red'})"
+    if c["rule"] == "mom":
+        back, top = close[-1 - nm], max(close[-1 - nm:-1])
+        rise = px / back - 1
+        return rise >= c["mom_x"] / 100 and px >= top, False, f"Price {px:,.6g} is {rise * 100:+.1f}% over {c['mom_h']}h (buy at +{c['mom_x']:g}% and a new high)"
     if c["rule"] == "ema":
         a, b = ema_py(close, c["ef"]), ema_py(close, c["es"])
         return a[-1] > b[-1] and a[-2] <= b[-2], a[-1] < b[-1], f"Price {px:,.6g}; fast EMA {'above' if a[-1] > b[-1] else 'below'} slow EMA"
@@ -1151,17 +1298,25 @@ def bot_tick(source="schedule"):
         return "paused"
     sync_positions(quotes())  # stops and targets that filled since the last check
     gran = c["granularity"]
+    sold_now = set()  # no buying back a coin on the same check it was sold on (the Lab and research do the same)
     for pid, pos in list(STATE["positions"].items()):  # exits for the bot's own positions
         if not pos.get("bot") or pos.get("status") != "open":
             continue
         try:
+            if c["hold_h"] and pos.get("opened_ts") and time.time() - pos["opened_ts"] >= c["hold_h"] * 3600:
+                res, err = close_position(pid, "Time limit")
+                sold_now.add(pid)
+                t = (res or {}).get("trade") or {}
+                bot_log(pid, "error" if err else "sell", ("Time limit reached, but couldn't sell: " + err[0]) if err else
+                        f"Held for {c['hold_h']}h, the time limit. Sold: {'+' if t.get('pnl', 0) >= 0 else '−'}${abs(t.get('pnl', 0)):,.2f} after fees.")
+                continue
             cs = closed_candles(pid, gran)
             if not cs or BOT["seen"].get(pid) == cs[-1]["t"]:
                 continue
             BOT["seen"][pid] = cs[-1]["t"]
-            _, sell, why = bot_signals(cs, c)
+            _, sell, why = bot_signals(cs, c, gran)
             if not sell:
-                bot_log(pid, "hold", why + ". Holding; the stop-loss and target stay in place.")
+                bot_log(pid, "hold", why + ". Holding; the stop-loss and target stay in place" + (f", and it sells after {c['hold_h']}h at the latest." if c["hold_h"] else "."))
                 continue
             res, err = close_position(pid, "Auto-trader")
             if err:
@@ -1176,15 +1331,21 @@ def bot_tick(source="schedule"):
     if pnl <= -c["loss_limit"] and BOT["stopped_day"] != today():
         BOT["stopped_day"] = today()
         bot_log("", "stop", f"Lost ${-pnl:,.2f} today, which reaches the auto-trader's ${c['loss_limit']:,.2f} daily limit. No more buys until tomorrow.")
+    trend = None
     for pid in c["coins"]:
-        if pid in STATE["positions"]:
+        if pid in STATE["positions"] or pid in sold_now:
             continue
         try:
             cs = closed_candles(pid, gran)
             if not cs or BOT["seen"].get(pid) == cs[-1]["t"]:
                 continue
             BOT["seen"][pid] = cs[-1]["t"]
-            buy, _, why = bot_signals(cs, c)
+            buy, _, why = bot_signals(cs, c, gran)
+            if buy and c["filt"]:
+                trend = trend or btc_trend(c["filt"])
+                if not trend[0]:
+                    bot_log(pid, "skip", why + f". Buy signal, but the market filter says stay in cash: {trend[1]}.")
+                    continue
             if not buy:
                 bot_log(pid, "wait", why + ". No buy signal.")
             elif open_now >= c["max_open"]:
@@ -1194,9 +1355,14 @@ def bot_tick(source="schedule"):
             elif pnl <= -c["loss_limit"]:
                 bot_log(pid, "skip", why + ". Buy signal, but the daily loss limit was reached.")
             else:
-                pos, err = open_position(pid, c["usd"], c["stop_pct"] / 100, c["tp_pct"] / 100, bot=True)
+                lim = c["fill"] == "limit"
+                pos, err = open_position(pid, c["usd"], c["stop_pct"] / 100, c["tp_pct"] / 100, bot=True, limit=lim, wait_s=BOT_GRANS[gran])
                 if err:
                     bot_log(pid, "error", why + ". Buy signal, but: " + err)
+                elif lim:
+                    opened, open_now = opened + 1, open_now + 1
+                    bot_log(pid, "wait", why + f". Buy signal: placed a limit buy for ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''} at {pos['limit']:,.6g}."
+                            f" It waits up to {BOT_GRANS[gran] // 60} minutes for the price, then cancels.")
                 else:
                     opened, open_now = opened + 1, open_now + 1
                     bot_log(pid, "buy", why + f". Bought ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''}"
@@ -1211,7 +1377,7 @@ def bot_view():
     return {"config": BOT["config"], "log": BOT["log"][:80], "last_run": BOT["last_run"], "today_trades": opened, "today_pnl": pnl,
             "open": [p for p in STATE["positions"].values() if p.get("bot")], "scheduled": bool(BOT_KEY),
             "mode": "paused" if LIVE and not BOT_LIVE else ("live" if LIVE else "paper"), "max_order_usd": MAX_ORDER_USD,
-            "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD, "grans": list(BOT_GRANS)}
+            "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD, "grans": list(BOT_GRANS), "taker_fee": taker_fee(), "maker_fee": maker_fee()}
 
 
 @app.post("/bot/tick")

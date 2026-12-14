@@ -103,22 +103,33 @@ Good to know for the cloud version:
 
 - **Trade.** Coinbase's most traded coins with live prices and 24-hour change. Search finds every coin Coinbase sells.
   On a wide screen the order ticket sits to the right of the chart; on a phone it opens as a sheet.
+  Two order types: **Market** buys instantly at the asking price (Coinbase's higher "taker" fee). **Limit** waits at the
+  best bid for up to 15 minutes and pays the lower "maker" fee; if the price doesn't come down to it, nothing is bought.
+  The take-profit is a resting limit order, so it pays the maker fee too.
 - **Discover.** New listings, today's biggest gainers and losers, and the most traded coins. Gainers and losers only count
   coins with at least $1M traded in 24 hours, because tiny coins jump on very little money.
 - **Portfolio.** Everything in your Coinbase account with its dollar value, your open trades and your trade history.
   "Add money" opens Coinbase: the app's key has no Transfer permission, so it can never move money in or out.
 - **Auto-trader.** Runs one rule from the Lab by itself. Google Cloud Scheduler wakes the site every 5 minutes; the bot
   looks at each coin once per completed candle (15 minutes or 1 hour), buys on the rule's signal with your stop-loss
-  and take-profit, and sells on its exit signal. Limits: amount per trade, trades per day, positions at once and a
-  daily loss stop, all inside the site's own limits. It logs every decision and never touches trades you made yourself.
+  and take-profit, and sells on its exit signal or when the time limit ("Sell after, hours") is up. Options: market or
+  limit buys (a limit buy waits one candle), and a market filter that only buys while Bitcoin's daily close is above its
+  20- or 50-day average. Limits: amount per trade, trades per day, positions at once and a daily loss stop, all inside
+  the site's own limits. It logs every decision and never touches trades you made yourself.
   It paper trades unless the site is deployed with both `LIVE_TRADING=true` and `BOT_LIVE=true`.
-- **Lab.** Tests a rule (trend, dip-buy or breakout) on up to 90 days of real Coinbase prices, including fees, on one
-  coin or on the top 10. If a rule loses money there, it will almost certainly lose money live.
+- **Lab.** Tests a rule on up to 90 days of real Coinbase prices, including fees, on one coin or on the top 10. Rules:
+  trend (EMA crossover), dip-buy (RSI), breakout, dip-and-bounce (fell X% from the 24-hour high, then a green candle) and
+  momentum (up X% within a few hours, at a new high), with the same stop, target, time limit, order type and market
+  filter options as the auto-trader. If a rule loses money there, it will almost certainly lose money live.
+- **Research tool.** `python tools/research.py` downloads 6 months of real candles for the top 15 coins and tests about
+  1,500 combinations of the rules above, tuning on the first 4 months and reporting the last 2 (which the tuning never
+  saw). It uses exactly the same calculation as the Lab. Needs `numpy`.
 
 ## Things to know
 
-- **Fees.** At low volume a Coinbase market order's fee is often around 0.6% each way (the practice page uses 0.6% too), so 1.2% or more per round trip (the app shows your actual rate).
-  A trade has to move more than that just to break even.
+- **Fees.** On Coinbase's lowest tier (under $10,000 traded a month) a market order costs 0.9% each way and a limit order
+  0.5%, so a round trip costs 1% to 1.8%. The app reads your actual rates from Coinbase. A trade has to move more than
+  that just to break even, which is why buying and selling many times a day loses money at this tier.
 - Stops can fill below the stop price when the market moves fast.
 - Only coins this app bought are tracked. It never sells coins you already held.
 - Every closed trade is kept for your records and taxes. Use the CSV download link under the trade journal.
