@@ -82,6 +82,9 @@ has_version() { [[ -n "$(gcloud secrets versions list "$1" --filter=state=enable
 if ! secret_exists coinbase-key; then  # an empty slot the site can save your key into (Account tab > Connect Coinbase)
   gcloud secrets create coinbase-key --replication-policy=automatic >/dev/null
 fi
+if ! secret_exists anthropic-key; then  # an empty slot for the AI assistant's Claude API key (Account tab > Connect AI assistant)
+  gcloud secrets create anthropic-key --replication-policy=automatic >/dev/null
+fi
 if has_version coinbase-key; then
   SECRETS="$SECRETS,COINBASE_KEY_JSON=coinbase-key:latest"
 else
@@ -97,20 +100,22 @@ if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
   sleep 10  # let the new account propagate
 fi
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role=roles/datastore.user --condition=None >/dev/null
-for s in desk-session-secret desk-password-hash desk-totp-secret desk-bot-key coinbase-key; do
+for s in desk-session-secret desk-password-hash desk-totp-secret desk-bot-key coinbase-key anthropic-key; do
   if secret_exists "$s"; then
     gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
   fi
 done
 # Lets the site save a key you upload in the Account tab. It can add a new key version, but not list or delete others.
-gcloud secrets add-iam-policy-binding coinbase-key --member="serviceAccount:$SA" --role=roles/secretmanager.secretVersionAdder --condition=None >/dev/null
+for s in coinbase-key anthropic-key; do
+  gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$SA" --role=roles/secretmanager.secretVersionAdder --condition=None >/dev/null
+done
 # Newer projects build source deploys with the default compute service account, which needs this role.
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$PN-compute@developer.gserviceaccount.com" \
   --role=roles/run.builder --condition=None >/dev/null 2>&1 || true
 
 say "Building and deploying (a few minutes the first time)"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --service-account "$SA" \
-  --allow-unauthenticated --max-instances 1 --min-instances 0 --cpu 1 --memory 512Mi --timeout 120 \
+  --allow-unauthenticated --max-instances 1 --min-instances 0 --cpu 1 --memory 1Gi --timeout 300 \
   --set-secrets "$SECRETS" \
   --set-env-vars "^@^AUTH=on@STORE=firestore@DEMO=$DEMO@LIVE_TRADING=$LIVE_TRADING@MAX_ORDER_USD=$MAX_ORDER_USD@DAILY_LOSS_LIMIT_USD=$DAILY_LOSS_LIMIT_USD@ALLOWED_PRODUCTS=$ALLOWED_PRODUCTS@TIMEZONE=$TIMEZONE@KEY_UPLOAD=on@BOT_LIVE=$BOT_LIVE" \
   --quiet

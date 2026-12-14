@@ -117,6 +117,8 @@ Good to know for the cloud version:
   20- or 50-day average. Limits: amount per trade, trades per day, positions at once and a daily loss stop, all inside
   the site's own limits. It logs every decision and never touches trades you made yourself.
   It paper trades unless the site is deployed with both `LIVE_TRADING=true` and `BOT_LIVE=true`.
+  **Which coins:** your own list, or **auto-pick**, which scans every coin trading at least $10M, $1M or $100K a day once
+  per candle, ranks the buy signals by strength and buys the strongest, up to "Most open at once".
 - **Lab.** Tests a rule on up to 90 days of real Coinbase prices, including fees, on one coin or on the top 10. Rules:
   trend (EMA crossover), dip-buy (RSI), breakout, dip-and-bounce (fell X% from the 24-hour high, then a green candle) and
   momentum (up X% within a few hours, at a new high), with the same stop, target, time limit, order type and market
@@ -124,6 +126,17 @@ Good to know for the cloud version:
 - **Research tool.** `python tools/research.py` downloads 6 months of real candles for the top 15 coins and tests about
   1,500 combinations of the rules above, tuning on the first 4 months and reporting the last 2 (which the tuning never
   saw). It uses exactly the same calculation as the Lab. Needs `numpy`.
+
+- **AI assistant.** A chat with Claude (Anthropic's AI) that can look at live prices, scan every coin, check one coin's
+  trend and RSI, run a backtest on real prices with your fees, and read your portfolio. It can *propose* a trade or new
+  auto-trader settings, shown as a card with an Approve button: it never trades by itself, and every proposal stays
+  inside the site's limits. It needs your own Claude API key from console.anthropic.com (billed by Anthropic,
+  separately from a Claude.ai subscription; usually a few cents per question). Online, add the key on the Account tab:
+  it's stored in your Google Cloud Secret Manager. On your computer, set `ANTHROPIC_API_KEY` in `.env`.
+- **All-coin research.** `python tools/autopick.py` tests auto-pick on 6 months of real prices for every coin trading
+  over $100K a day, with fees and the bid/ask spread. In the test period (coins down about 40%) none of 1,728 settings
+  made money; the typical result was -9% for coins over $10M a day, -28% over $1M and -38% down to $100K. Small coins
+  made things worse, not better, and the market filter mattered more than anything else.
 
 ## Things to know
 

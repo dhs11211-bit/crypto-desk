@@ -880,7 +880,11 @@ def http_json(url, headers, body=None):
 
 
 def gcp_post(url, body):
-    """POST to a Google API as this Cloud Run service's own service account (token from the metadata server)."""
+    return gcp_call(url, body)
+
+
+def gcp_call(url, body=None):
+    """GET (no body) or POST to a Google API as this Cloud Run service's own service account (token from the metadata server)."""
     meta, mh = "http://metadata.google.internal/computeMetadata/v1/", {"Metadata-Flavor": "Google"}
     tok = http_json(meta + "instance/service-accounts/default/token", mh)["access_token"]
     project = os.getenv("GOOGLE_CLOUD_PROJECT") or str(http_json(meta + "project/project-id", mh))
@@ -952,6 +956,10 @@ def history():
     pid, gran = request.args.get("product", ""), request.args.get("granularity", "ONE_HOUR")
     if pid not in tradable() or gran not in HISTORY:
         abort(400)
+    return jsonify(history_candles(pid, gran))
+
+
+def history_candles(pid, gran):
     sec, days = HISTORY[gran]
 
     def get():
@@ -964,7 +972,7 @@ def history():
             t = s
         return sorted(out.values(), key=lambda c: c["t"])
 
-    return jsonify(cached(f"h:{pid}:{gran}", 600, get))
+    return cached(f"h:{pid}:{gran}", 600, get)
 
 
 def read_order_args():
@@ -1164,8 +1172,9 @@ BOT_GRANS = {"FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600}
 BOT_RULES = ("ema", "rsi", "brk", "dip", "mom")
 BOT_DEFAULTS = {"enabled": False, "rule": "ema", "ef": 9, "es": 21, "rp": 14, "rl": 30, "rh": 70, "bl": 30, "dip_x": 5, "mom_x": 2, "mom_h": 4,
                 "granularity": "ONE_HOUR", "coins": ["BTC-USD", "ETH-USD", "SOL-USD"], "usd": 20, "stop_pct": 3, "tp_pct": 10, "hold_h": 0,
-                "filt": 0, "fill": "market", "max_trades": 3, "max_open": 1, "loss_limit": 10}
-BOT = {"config": dict(BOT_DEFAULTS), "seen": {}, "log": [], "last_run": "", "stopped_day": ""}
+                "filt": 0, "fill": "market", "max_trades": 3, "max_open": 1, "loss_limit": 10, "pick": "list", "min_vol": 10000000, "scan_max": 60}
+BOT_MIN_VOLS = (100000, 1000000, 10000000)
+BOT = {"config": dict(BOT_DEFAULTS), "seen": {}, "log": [], "last_run": "", "stopped_day": "", "scanned": 0}
 BOT.update({k: v for k, v in store.load_bot().items() if k in BOT})
 BOT["config"] = {**BOT_DEFAULTS, **BOT["config"]}
 
@@ -1177,6 +1186,9 @@ def bot_clean(c):
     out.update(rule=c.get("rule") if c.get("rule") in BOT_RULES else out["rule"],
                granularity=c.get("granularity") if c.get("granularity") in BOT_GRANS else out["granularity"],
                fill=c.get("fill") if c.get("fill") in ("market", "limit") else out["fill"],
+               pick=c.get("pick") if c.get("pick") in ("list", "auto") else out["pick"],
+               min_vol=int(f(c.get("min_vol", out["min_vol"]))) if int(f(c.get("min_vol", out["min_vol"]))) in BOT_MIN_VOLS else out["min_vol"],
+               scan_max=num("scan_max", 5, 150, int),
                filt=int(f(c.get("filt", out["filt"]))) if int(f(c.get("filt", out["filt"]))) in (0, 20, 50) else out["filt"],
                dip_x=num("dip_x", 1, 30), mom_x=num("mom_x", 0.5, 30), mom_h=num("mom_h", 1, 48, int), hold_h=num("hold_h", 0, 168, int),
                ef=num("ef", 2, 200, int), es=num("es", 3, 400, int), rp=num("rp", 2, 100, int), rl=num("rl", 1, 50), rh=num("rh", 50, 99),
@@ -1277,6 +1289,54 @@ def bot_signals(cs, c, gran="ONE_HOUR"):
     return px > hi, px < lo, f"Price {px:,.6g}; breakout level {hi:,.6g}, exit below {lo:,.6g}"
 
 
+def signal_score(cs, c, gran="ONE_HOUR"):
+    """How strong the rule's buy signal is on the last candle, so the best of many coins can be bought first. Higher is stronger.
+    Same ranking as tools/autopick.py."""
+    close = [x["c"] for x in cs]
+    per_h = 3600 / BOT_GRANS[gran]
+    if c["rule"] == "rsi":
+        return -rsi_py(close, c["rp"])[-1]  # most oversold first
+    if c["rule"] == "dip":
+        n = max(1, round(24 * per_h))
+        return 1 - close[-1] / max(x["h"] for x in cs[-1 - n:-1])  # deepest drop first
+    if c["rule"] == "mom":
+        n = max(1, round(c["mom_h"] * per_h))
+        return close[-1] / close[-1 - n] - 1  # biggest jump first
+    if c["rule"] == "brk":
+        return close[-1] / max(x["h"] for x in cs[-1 - c["bl"]:-1]) - 1
+    return ema_py(close, c["ef"])[-1] / ema_py(close, c["es"])[-1] - 1
+
+
+def fetch_many(pids, gran, workers=8):
+    """Completed candles for many coins at once: {pid: candles}. Coins that fail are left out."""
+    import concurrent.futures as cf
+    out = {}
+    with cf.ThreadPoolExecutor(workers) as ex:
+        futs = {ex.submit(closed_candles, p, gran): p for p in pids}
+        for fu in cf.as_completed(futs):
+            try:
+                out[futs[fu]] = fu.result()
+            except Exception:
+                pass
+    return out
+
+
+def scan_coins(c, gran, min_vol, limit, skip=()):
+    """Every coin trading at least min_vol a day (most traded first, up to `limit`), checked against the rule on its last
+    completed candle. Returns (number scanned, [(score, pid, why), ...] strongest buy signal first)."""
+    pids = [x["id"] for x in all_coins() if x["vol24"] >= min_vol and x["id"] not in skip][:limit]
+    hits = []
+    for pid, cs in fetch_many(pids, gran).items():
+        try:
+            buy, _, why = bot_signals(cs, c, gran)
+            if buy:
+                hits.append((signal_score(cs, c, gran), pid, why))
+        except Exception:
+            pass
+    hits.sort(key=lambda h: -h[0])
+    return len(pids), hits
+
+
 def bot_today():
     paper, day = not LIVE, today()
     trades = [t for t in STATE["trades"] if t.get("bot") and t["paper"] == paper]
@@ -1332,6 +1392,49 @@ def bot_tick(source="schedule"):
         BOT["stopped_day"] = today()
         bot_log("", "stop", f"Lost ${-pnl:,.2f} today, which reaches the auto-trader's ${c['loss_limit']:,.2f} daily limit. No more buys until tomorrow.")
     trend = None
+    lim = c["fill"] == "limit"
+
+    def try_buy(pid, why):
+        nonlocal trend, opened, open_now
+        if c["filt"]:
+            trend = trend or btc_trend(c["filt"])
+            if not trend[0]:
+                bot_log(pid, "skip", why + f". Buy signal, but the market filter says stay in cash: {trend[1]}.")
+                return
+        if open_now >= c["max_open"]:
+            bot_log(pid, "skip", why + f". Buy signal, but {open_now} auto-trade{'s are' if open_now != 1 else ' is'} already open (limit {c['max_open']}).")
+        elif opened >= c["max_trades"]:
+            bot_log(pid, "skip", why + f". Buy signal, but today's limit of {c['max_trades']} trades is used up.")
+        elif pnl <= -c["loss_limit"]:
+            bot_log(pid, "skip", why + ". Buy signal, but the daily loss limit was reached.")
+        else:
+            pos, err = open_position(pid, c["usd"], c["stop_pct"] / 100, c["tp_pct"] / 100, bot=True, limit=lim, wait_s=BOT_GRANS[gran])
+            if err:
+                bot_log(pid, "error", why + ". Buy signal, but: " + err)
+                return
+            opened, open_now = opened + 1, open_now + 1
+            if lim:
+                bot_log(pid, "wait", why + f". Buy signal: placed a limit buy for ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''} at {pos['limit']:,.6g}."
+                        f" It waits up to {BOT_GRANS[gran] // 60} minutes for the price, then cancels.")
+            else:
+                bot_log(pid, "buy", why + f". Bought ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''}"
+                        + (f" at {pos['entry']:,.6g}, stop {pos['stop']:,.6g}, target {pos['tp']:,.6g}." if pos.get("entry") else "."))
+
+    if c["pick"] == "auto":  # scan every coin above the volume floor once per completed candle and buy the strongest signals
+        sec = BOT_GRANS[gran]
+        last_closed = (int(time.time()) // sec - 1) * sec
+        if BOT.get("scanned") != last_closed:
+            BOT["scanned"] = last_closed
+            n, hits = scan_coins(c, gran, c["min_vol"], c["scan_max"], skip=set(STATE["positions"]) | sold_now)
+            top = ", ".join(f"{h[1].split('-')[0]}" for h in hits[:5])
+            bot_log("", "scan", f"Scanned {n} coins trading at least ${c['min_vol']:,.0f} a day: {len(hits)} buy signal{'s' if len(hits) != 1 else ''}"
+                    + (f", strongest first: {top}." if hits else ". Nothing to buy this hour."))
+            for _, pid, why in hits[:max(0, c["max_open"] - open_now)]:
+                try:
+                    try_buy(pid, why)
+                except Exception as e:
+                    bot_log(pid, "error", "Couldn't buy: " + str(e)[:160])
+        return "ran"
     for pid in c["coins"]:
         if pid in STATE["positions"] or pid in sold_now:
             continue
@@ -1341,32 +1444,10 @@ def bot_tick(source="schedule"):
                 continue
             BOT["seen"][pid] = cs[-1]["t"]
             buy, _, why = bot_signals(cs, c, gran)
-            if buy and c["filt"]:
-                trend = trend or btc_trend(c["filt"])
-                if not trend[0]:
-                    bot_log(pid, "skip", why + f". Buy signal, but the market filter says stay in cash: {trend[1]}.")
-                    continue
             if not buy:
                 bot_log(pid, "wait", why + ". No buy signal.")
-            elif open_now >= c["max_open"]:
-                bot_log(pid, "skip", why + f". Buy signal, but {open_now} auto-trade{'s are' if open_now != 1 else ' is'} already open (limit {c['max_open']}).")
-            elif opened >= c["max_trades"]:
-                bot_log(pid, "skip", why + f". Buy signal, but today's limit of {c['max_trades']} trades is used up.")
-            elif pnl <= -c["loss_limit"]:
-                bot_log(pid, "skip", why + ". Buy signal, but the daily loss limit was reached.")
             else:
-                lim = c["fill"] == "limit"
-                pos, err = open_position(pid, c["usd"], c["stop_pct"] / 100, c["tp_pct"] / 100, bot=True, limit=lim, wait_s=BOT_GRANS[gran])
-                if err:
-                    bot_log(pid, "error", why + ". Buy signal, but: " + err)
-                elif lim:
-                    opened, open_now = opened + 1, open_now + 1
-                    bot_log(pid, "wait", why + f". Buy signal: placed a limit buy for ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''} at {pos['limit']:,.6g}."
-                            f" It waits up to {BOT_GRANS[gran] // 60} minutes for the price, then cancels.")
-                else:
-                    opened, open_now = opened + 1, open_now + 1
-                    bot_log(pid, "buy", why + f". Bought ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''}"
-                            + (f" at {pos['entry']:,.6g}, stop {pos['stop']:,.6g}, target {pos['tp']:,.6g}." if pos.get("entry") else "."))
+                try_buy(pid, why)
         except Exception as e:
             bot_log(pid, "error", "Couldn't check this coin: " + str(e)[:160])
     return "ran"
@@ -1407,7 +1488,7 @@ def bot_set():
             bot_log("", "on" if now_on else "off", "Auto-trader switched on. It checks every 5 minutes and acts once per new candle." if now_on
                     else "Auto-trader switched off. Open auto-trades keep their stop-loss and target.")
         if now_on and not was:
-            BOT["seen"] = {}  # look at the latest candle right away
+            BOT["seen"], BOT["scanned"] = {}, 0  # look at the latest candle right away
         save_bot()
         return jsonify(bot_view())
 
@@ -1437,6 +1518,15 @@ def bot_close_all():
         v = bot_view()
         v["result"] = msgs or ["No open auto-trades."]
         return jsonify(v)
+
+
+# ---------------------------------------------------------------- AI assistant (assistant.py)
+import sys as _sys  # noqa: E402
+
+_sys.path.insert(0, str(HERE / "tools"))  # research.py: the backtest the assistant runs (same maths as the Lab)
+import assistant  # noqa: E402
+
+assistant.register(_sys.modules[__name__])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,440 @@
+"""The desk's AI assistant: Claude, with tools that read the market, scan every coin, run backtests on real candles, and read
+the portfolio and auto-trader. It never trades by itself: it can only PROPOSE a trade or new auto-trader settings, and nothing
+happens until you press Approve in the app.
+
+The agent loop runs here (Messages API, manual loop) because every tool needs this app's live data, its locks and its
+safety limits, and because trades need a person's approval between the model's turns.
+"""
+import json
+import os
+import threading
+import time
+import uuid
+
+MODEL = "claude-opus-5-5"
+MAX_TOOL_ROUNDS = 12
+SECRET = os.getenv("ANTHROPIC_KEY_SECRET", "anthropic-key")
+
+SYSTEM = """You are the AI assistant inside a private crypto day-trading app connected to the user's Coinbase account. The user is \
+a beginner who wants to make money day trading coins and wants you to do the analysis for them: which coin, when to buy, when to \
+sell. Talk to them in plain, friendly English, short paragraphs, no jargon without a one-line explanation. Keep answers brief \
+unless they ask for detail.
+
+What you can do with your tools: look at the whole Coinbase market (every coin, including small cheap ones), check a coin in \
+detail, scan all coins right now for buy signals from a rule, backtest a rule on up to 90 days of real Coinbase prices with the \
+user's real fees, read their portfolio, open trades, history and auto-trader, and PROPOSE a trade or new auto-trader settings. \
+A proposal shows up in the app with an Approve button: nothing is bought or changed until the user presses it. Never say you \
+bought, sold or changed something; say you proposed it.
+
+Be honest about what is and isn't possible. Nobody, including you, can reliably predict which coin will rise in the next few \
+hours. What you can do is apply tested rules to every coin, faster and more consistently than a person, and show the evidence. \
+Facts from this app's own research (6 months of real Coinbase prices on the 15 most traded coins, about 1,500 rule settings, \
+tuned on the first 4 months and checked on the last 2):
+- Fees at the user's level: 0.9% per market order, 0.5% per limit order, so 1% to 1.8% per buy-and-sell. Most short trades \
+don't move enough to cover that. Prefer limit orders.
+- "Buy every morning and sell at +5%": the coin reached +5% on only about 1 day in 5, and the habit lost about 1.4% a day.
+- No rule reliably made money. The best (buy when RSI falls below 20, sell when RSI is back above 55 or at +5% or after 24 \
+hours, limit orders) roughly broke even while the coins fell 36%.
+- Only buying while Bitcoin is above its 20-day average cut the typical loss from about 29% to about 2%, mostly by staying in cash.
+- Small coins have wide bid-ask spreads and jump on little money; stops can fill far below their price.
+Use your tools to check current data rather than repeating these numbers when the question is about now.
+
+Rules for proposals: always include a stop-loss. Keep amounts within the app's limits (the tools tell you). Say plainly what \
+could go wrong and how much the stop-loss would lose. If the app is in paper mode, say the trade uses practice money. If a \
+backtest of the idea loses money, say so and don't propose it as a money maker. If the user asks for something the app can't \
+do (stocks, shorting, moving money), say so and suggest what they can do instead."""
+
+
+def tools_spec():
+    rule = {
+        "type": "object",
+        "description": "A trading rule. rule: ema (trend: fast EMA crosses above slow EMA), rsi (dip-buy: RSI below rl, sell above rh), "
+                       "brk (breakout above the highest high of the last bl candles), dip (fell dip_x% from the 24h high, then a green "
+                       "candle), mom (rose mom_x% within mom_h hours to a new high). Exits: stop_pct, tp_pct, hold_h (sell after N hours, "
+                       "0 = no limit), plus the rule's own sell signal for ema/rsi/brk. fill: market or limit. filt: 0, 20 or 50 = only buy "
+                       "while Bitcoin is above its N-day average.",
+        "properties": {
+            "rule": {"type": "string", "enum": ["ema", "rsi", "brk", "dip", "mom"]},
+            "ef": {"type": "integer"}, "es": {"type": "integer"}, "rp": {"type": "integer"}, "rl": {"type": "number"}, "rh": {"type": "number"},
+            "bl": {"type": "integer"}, "dip_x": {"type": "number"}, "mom_x": {"type": "number"}, "mom_h": {"type": "integer"},
+            "stop_pct": {"type": "number"}, "tp_pct": {"type": "number"}, "hold_h": {"type": "integer"},
+            "fill": {"type": "string", "enum": ["market", "limit"]}, "filt": {"type": "integer", "enum": [0, 20, 50]},
+        },
+        "required": ["rule"],
+    }
+    gran = {"type": "string", "enum": ["FIFTEEN_MINUTE", "ONE_HOUR"]}
+    return [
+        {"name": "market_overview", "description": "List Coinbase coins (all USD coins, small ones included) sorted by gainers, losers, "
+         "volume or new listings, with price, 24h change and 24h dollar volume.",
+         "input_schema": {"type": "object", "properties": {
+             "sort": {"type": "string", "enum": ["gainers", "losers", "volume", "new", "cheapest"]},
+             "limit": {"type": "integer", "description": "1-40, default 15"},
+             "min_volume_usd": {"type": "number", "description": "Skip coins that traded less than this in 24h. Default 1,000,000; 100,000 includes small coins."}},
+             "required": ["sort"]}},
+        {"name": "coin_details", "description": "Detailed snapshot of one coin: price, bid/ask spread, 24h and 7-day change, 24h high/low, "
+         "hourly RSI and trend, volume.",
+         "input_schema": {"type": "object", "properties": {"product": {"type": "string", "description": "e.g. SOL-USD"}}, "required": ["product"]}},
+        {"name": "scan_now", "description": "Check every coin that trades at least min_volume_usd a day against a rule on its last completed "
+         "candle, and list the ones with a buy signal right now, strongest first.",
+         "input_schema": {"type": "object", "properties": {"rule": rule, "granularity": gran,
+             "min_volume_usd": {"type": "number", "description": "100000, 1000000 or 10000000"},
+             "max_coins": {"type": "integer", "description": "How many coins to scan, most traded first. 5-150, default 60."}},
+             "required": ["rule"]}},
+        {"name": "backtest", "description": "Test a rule on real Coinbase candles (1 hour: last 90 days; 15 minutes: last 30 days) with the "
+         "user's real fees, on up to 10 coins. Reports return after fees, buy-and-hold, trades and win rate per coin, plus the result on the "
+         "first two thirds and the last third of the period separately.",
+         "input_schema": {"type": "object", "properties": {"rule": rule, "granularity": gran,
+             "products": {"type": "array", "items": {"type": "string"}, "description": "Up to 10 coins, e.g. [\"BTC-USD\"]. Empty = the 10 most traded."}},
+             "required": ["rule"]}},
+        {"name": "portfolio", "description": "The user's mode (paper or real money), cash, Coinbase holdings, open trades with profit or loss, "
+         "today's result, recent closed trades, order limits, fees, and the auto-trader's settings, today's numbers and latest log.",
+         "input_schema": {"type": "object", "properties": {}}},
+        {"name": "propose_trade", "description": "Propose buying a coin with a stop-loss and take-profit. The app shows the user an Approve "
+         "button; nothing is bought until they press it.",
+         "input_schema": {"type": "object", "properties": {
+             "product": {"type": "string"}, "usd": {"type": "number"}, "stop_pct": {"type": "number"}, "tp_pct": {"type": "number"},
+             "order": {"type": "string", "enum": ["market", "limit"]}, "reason": {"type": "string", "description": "One or two plain sentences."}},
+             "required": ["product", "usd", "stop_pct", "tp_pct", "order", "reason"]}},
+        {"name": "propose_auto_trader", "description": "Propose new auto-trader settings (rule, candles, coins or auto-pick, amounts, limits, "
+         "on/off). The app shows the user an Approve button; nothing changes until they press it.",
+         "input_schema": {"type": "object", "properties": {
+             "settings": {"type": "object", "description": "Any of: enabled, rule, ef, es, rp, rl, rh, bl, dip_x, mom_x, mom_h, granularity, "
+                          "pick (list or auto), coins (list, for pick=list), min_vol (100000, 1000000, 10000000), scan_max, usd, stop_pct, "
+                          "tp_pct, hold_h, filt, fill, max_trades, max_open, loss_limit."},
+             "reason": {"type": "string"}}, "required": ["settings", "reason"]}},
+    ]
+
+
+def register(A):
+    """Attach the assistant's routes to the Flask app. A is the app module (its state, locks, Coinbase client and helpers)."""
+    app = A.app
+    chats, proposals, lock = {}, {}, threading.Lock()
+    key_cache = {"key": None, "t": 0}
+
+    def api_key():
+        if os.getenv("ANTHROPIC_API_KEY"):
+            return os.getenv("ANTHROPIC_API_KEY")
+        if key_cache["key"] or time.time() - key_cache["t"] < 60:
+            return key_cache["key"]
+        key_cache["t"] = time.time()
+        if A.KEY_UPLOAD:  # on Cloud Run: read the key you added from the Account tab out of Secret Manager
+            try:
+                r = A.gcp_call("https://secretmanager.googleapis.com/v1/projects/{project}/secrets/" + SECRET + "/versions/latest:access")
+                import base64
+                key_cache["key"] = base64.b64decode(r["payload"]["data"]).decode().strip()
+            except Exception:
+                key_cache["key"] = None
+        return key_cache["key"]
+
+    def client():
+        import anthropic
+        return anthropic.Anthropic(api_key=api_key(), timeout=120, max_retries=2)
+
+    # ------------------------------------------------------------ tools
+
+    def rule_cfg(r):
+        """A full, clamped auto-trader config built from the model's partial rule."""
+        with A.LOCK:
+            base = dict(A.BOT["config"])
+        c = A.bot_clean({**base, **(r or {})})
+        return c
+
+    def t_market(i):
+        sort, limit, mv = i.get("sort", "volume"), max(1, min(40, int(i.get("limit") or 15))), float(i.get("min_volume_usd") or 1e6)
+        rows = [x for x in A.all_coins() if x["vol24"] >= mv or sort == "new"]
+        key = {"gainers": lambda x: -(x["change24"] or -1e9), "losers": lambda x: (x["change24"] if x["change24"] is not None else 1e9),
+               "volume": lambda x: -x["vol24"], "cheapest": lambda x: x["price"] or 1e18, "new": lambda x: -x["vol24"]}[sort]
+        if sort == "new":
+            rows = [x for x in rows if x["new"]]
+        rows = sorted(rows, key=key)[:limit]
+        return {"coins_total_on_coinbase": len(A.all_coins()), "shown": [
+            {"product": x["id"], "name": x["name"], "price": x["price"], "change24_pct": x["change24"], "volume24_usd": x["vol24"]} for x in rows]}
+
+    def t_coin(i):
+        pid = (i.get("product") or "").upper()
+        if "-" not in pid:
+            pid += "-USD"
+        if pid not in A.tradable():
+            return {"error": f"{pid} isn't a coin you can buy for USD on Coinbase."}
+        cs = A.closed_candles(pid, "ONE_HOUR")
+        q = A.quotes(pid).get(pid, {})
+        info = next((x for x in A.all_coins() if x["id"] == pid), {})
+        close = [x["c"] for x in cs]
+        out = {"product": pid, "name": info.get("name"), "bid": q.get("bid"), "ask": q.get("ask"), "volume24_usd": info.get("vol24"),
+               "change24_pct": info.get("change24")}
+        if q.get("bid") and q.get("ask"):
+            out["spread_pct"] = round((q["ask"] - q["bid"]) / ((q["ask"] + q["bid"]) / 2) * 100, 3)
+        if len(close) > 60:
+            day = cs[-24:]
+            out.update(high24=max(x["h"] for x in day), low24=min(x["l"] for x in day),
+                       change7d_pct=round((close[-1] / close[-169] - 1) * 100, 2) if len(close) > 169 else None,
+                       rsi14_1h=round(A.rsi_py(close, 14)[-1], 1),
+                       trend_1h="up (EMA20 above EMA50)" if A.ema_py(close, 20)[-1] > A.ema_py(close, 50)[-1] else "down (EMA20 below EMA50)")
+        out["thin_market_warning"] = A.thin_warning(pid)
+        return out
+
+    def t_scan(i):
+        c = rule_cfg(i.get("rule"))
+        gran = i.get("granularity") if i.get("granularity") in A.BOT_GRANS else "ONE_HOUR"
+        mv = float(i.get("min_volume_usd") or 1e6)
+        n, hits = A.scan_coins(c, gran, mv, max(5, min(150, int(i.get("max_coins") or 60))))
+        out = {"scanned": n, "buy_signals": [{"product": h[1], "strength": round(h[0], 4), "why": h[2]} for h in hits[:15]]}
+        if c["filt"]:
+            ok, why = A.btc_trend(c["filt"])
+            out["market_filter"] = ("allows buying: " if ok else "says stay in cash: ") + why
+        return out
+
+    def t_backtest(i):
+        import numpy as np
+        import research as R
+        c = rule_cfg(i.get("rule"))
+        gran = i.get("granularity") if i.get("granularity") in ("ONE_HOUR", "FIFTEEN_MINUTE") else "ONE_HOUR"
+        sec = A.BOT_GRANS[gran]
+        pids = [p.upper() for p in (i.get("products") or []) if isinstance(p, str)][:10] or [x["id"] for x in A.all_coins()[:10]]
+        r = {"ema": {"s": "ema", "ef": c["ef"], "es": c["es"]}, "rsi": {"s": "rsi", "rp": c["rp"], "rl": c["rl"], "rh": c["rh"]},
+             "brk": {"s": "brk", "bh": c["bl"] * sec / 3600}, "dip": {"s": "dip", "x": c["dip_x"] / 100},
+             "mom": {"s": "mom", "lh": c["mom_h"], "x": c["mom_x"] / 100}}[c["rule"]]
+        hold = max(1, round(c["hold_h"] * 3600 / sec)) if c["hold_h"] else 0
+        o = {"st": c["stop_pct"] / 100, "tp": c["tp_pct"] / 100, "hold": hold, "fill": "lmt" if c["fill"] == "limit" else "mkt"}
+        R.TAKER, R.MAKER = A.taker_fee(), A.maker_fee()
+        btc_day = None
+        if c["filt"]:
+            end = int(time.time())
+            raw = A.d(A.client.get_public_candles(product_id="BTC-USD", start=str(end - 300 * 86400), end=str(end), granularity="ONE_DAY")).get("candles", [])
+            btc_day = np.array(sorted((int(x["start"]), 0, 0, 0, A.f(x["close"])) for x in raw), dtype=float)
+        rows = []
+        for pid in pids:
+            if pid not in A.tradable():
+                rows.append({"product": pid, "error": "not on Coinbase"})
+                continue
+            cs = np.array([(x["t"], x["o"], x["h"], x["l"], x["c"]) for x in A.history_candles(pid, gran)], dtype=float)
+            if len(cs) < 120:
+                rows.append({"product": pid, "error": "not enough price history"})
+                continue
+            ent, ex, warm, side = R.signals(cs, r, sec)
+            ok = R.regime(cs, sec, btc_day, c["filt"], side) if btc_day is not None else np.ones(len(cs), bool)
+            k = len(cs) * 2 // 3
+            res = {}
+            for name, lo, hi in (("all", 0, len(cs)), ("first_two_thirds", 0, k), ("last_third", k, len(cs))):
+                rets, bh = R.sim(cs, ent, ex, warm, side, ok, lo, hi, o)
+                res[name] = {"return_pct": round((float(np.prod([1 + x for x in rets])) - 1) * 100, 2), "hold_pct": round(bh * 100, 2),
+                             "trades": len(rets), "win_rate_pct": round(sum(1 for x in rets if x > 0) / len(rets) * 100) if rets else None}
+            rows.append({"product": pid, "days": round((cs[-1, 0] - cs[0, 0]) / 86400), **res})
+        good = [x for x in rows if "all" in x]
+        avg = lambda part, key: round(sum(x[part][key] for x in good) / len(good), 2) if good else None
+        return {"settings": {k: c[k] for k in ("rule", "ef", "es", "rp", "rl", "rh", "bl", "dip_x", "mom_x", "mom_h", "stop_pct", "tp_pct", "hold_h", "fill", "filt")},
+                "candles": gran, "fees": {"market": R.TAKER, "limit": R.MAKER}, "per_coin": rows,
+                "average": {p: {"return_pct": avg(p, "return_pct"), "hold_pct": avg(p, "hold_pct")} for p in ("all", "first_two_thirds", "last_third")},
+                "coins_that_made_money": sum(1 for x in good if x["all"]["return_pct"] > 0)}
+
+    def t_portfolio(_):
+        with A.LOCK:
+            q = A.quotes()
+            bal = A.balances()
+            pos = []
+            for p in A.STATE["positions"].values():
+                bid = q.get(p["product"], {}).get("bid", 0)
+                row = {k: p.get(k) for k in ("product", "status", "order", "entry", "stop", "tp", "cost", "opened", "bot", "paper", "limit")}
+                if p.get("status") == "open" and bid:
+                    row["profit_after_fees"] = round(p["size"] * bid * (1 - A.taker_fee()) - p["cost"], 2)
+                pos.append(row)
+            trades = [{k: t.get(k) for k in ("product", "opened", "closed", "pnl", "reason", "bot", "paper")} for t in A.STATE["trades"][:10]]
+            bv = A.bot_view()
+            return {"mode": "demo" if A.DEMO else ("real money" if A.LIVE else "paper (practice money)"),
+                    "cash_usd": round(bal.get("USD", 0) + bal.get("USDC", 0), 2),
+                    "holdings": [h for h in A.holdings(bal) if (h.get("usd") or 0) >= 0.5][:15], "open_trades": pos,
+                    "today_result_usd": round(A.realized_today(not A.LIVE), 2), "recent_trades": trades,
+                    "limits": {"max_per_order_usd": A.MAX_ORDER_USD, "daily_loss_limit_usd": A.DAILY_LOSS_LIMIT_USD},
+                    "fees": {"market": A.taker_fee(), "limit": A.maker_fee()},
+                    "auto_trader": {"mode": bv["mode"], "config": bv["config"], "today_trades": bv["today_trades"], "today_pnl": bv["today_pnl"],
+                                    "log": [f"{x['t']} {x['action']} {x['coin']} {x['msg']}" for x in bv["log"][:8]]}}
+
+    def t_propose_trade(i, chat):
+        pid = (i.get("product") or "").upper()
+        usd, sp, tp = round(A.f(i.get("usd")), 2), A.f(i.get("stop_pct")), A.f(i.get("tp_pct"))
+        with A.LOCK:
+            err = A.check_buy(pid, usd, sp / 100, tp / 100, not A.LIVE)
+            price = A.quotes(pid).get(pid, {}) if not err else {}
+        if err:
+            return {"error": err}
+        pr = {"id": uuid.uuid4().hex[:12], "chat": chat, "kind": "trade", "t": time.time(), "product": pid, "usd": usd, "stop_pct": sp,
+              "tp_pct": tp, "order": "limit" if i.get("order") == "limit" else "market", "reason": str(i.get("reason", ""))[:400],
+              "price": price.get("ask") if i.get("order") != "limit" else price.get("bid"), "paper": not A.LIVE}
+        with lock:
+            proposals[pr["id"]] = pr
+        return {"proposed": True, "note": "Shown to the user with an Approve button. Nothing is bought until they press it.",
+                "approx_price": pr["price"], "max_loss_usd_if_stop_hits": round(usd * (sp / 100 + 0.014), 2)}
+
+    def t_propose_bot(i, chat):
+        st = i.get("settings") or {}
+        if not isinstance(st, dict):
+            return {"error": "settings must be an object"}
+        with A.LOCK:
+            new = A.bot_clean({**A.BOT["config"], **st})
+            old = dict(A.BOT["config"])
+        changes = {k: [old.get(k), v] for k, v in new.items() if old.get(k) != v}
+        if not changes:
+            return {"error": "Those are already the current settings."}
+        pr = {"id": uuid.uuid4().hex[:12], "chat": chat, "kind": "bot", "t": time.time(), "settings": new, "changes": changes,
+              "reason": str(i.get("reason", ""))[:400]}
+        with lock:
+            proposals[pr["id"]] = pr
+        return {"proposed": True, "changes_old_new": changes, "note": "Shown to the user with an Approve button. Nothing changes until they press it."}
+
+    TOOLS = {"market_overview": t_market, "coin_details": t_coin, "scan_now": t_scan, "backtest": t_backtest, "portfolio": t_portfolio}
+
+    def run_tool(name, inp, chat):
+        try:
+            if name == "propose_trade":
+                return t_propose_trade(inp, chat)
+            if name == "propose_auto_trader":
+                return t_propose_bot(inp, chat)
+            if name in TOOLS:
+                return TOOLS[name](inp or {})
+            return {"error": "unknown tool"}
+        except Exception as e:
+            return {"error": f"{type(e).__name__}: {str(e)[:300]}"}
+
+    # ------------------------------------------------------------ routes
+
+    @app.get("/api/assistant")
+    def assistant_status():
+        return {"ready": bool(api_key()), "model": MODEL, "can_upload": bool(A.KEY_UPLOAD)}
+
+    @app.post("/api/assistant")
+    def assistant_chat():
+        body = request_json()
+        text = str(body.get("message") or "").strip()[:4000]
+        chat = str(body.get("chat") or "")[:40] or uuid.uuid4().hex
+        if not text:
+            return {"error": "Type a question."}, 400
+        if not api_key():
+            return {"error": "The AI assistant needs a Claude API key. Add one on the Account tab."}, 400
+        import anthropic
+        with lock:
+            msgs = chats.setdefault(chat, {"messages": [], "busy": False, "t": time.time()})
+            if msgs["busy"]:
+                return {"error": "Still working on your last question."}, 409
+            if len(msgs["messages"]) > 80:
+                return {"error": "This conversation is long. Press New chat to start a fresh one."}, 400
+            msgs["busy"] = True
+            msgs["t"] = time.time()
+        history = msgs["messages"]
+        history.append({"role": "user", "content": text})
+        used = []
+        with lock:
+            before = set(proposals)
+        try:
+            cl = client()
+            for _ in range(MAX_TOOL_ROUNDS):
+                resp = cl.beta.messages.create(
+                    model=MODEL, max_tokens=16000, system=SYSTEM, tools=tools_spec(), messages=history,
+                    output_config={"effort": "medium"}, cache_control={"type": "ephemeral"},
+                    betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+                if resp.stop_reason == "refusal":
+                    history.append({"role": "assistant", "content": resp.content or [{"type": "text", "text": "(declined)"}]})
+                    return {"chat": chat, "reply": "Sorry, I can't help with that one.", "proposals": new_proposals(chat, before), "tools": used}
+                history.append({"role": "assistant", "content": resp.content})
+                calls = [b for b in resp.content if b.type == "tool_use"]
+                if resp.stop_reason == "pause_turn":
+                    continue
+                if not calls:
+                    break
+                results = []
+                for b in calls:
+                    used.append(b.name)
+                    out = run_tool(b.name, b.input, chat)
+                    results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(out, default=str)[:60000],
+                                    **({"is_error": True} if isinstance(out, dict) and "error" in out else {})})
+                history.append({"role": "user", "content": results})
+            reply = "\n\n".join(b.text for b in resp.content if b.type == "text").strip()
+            if resp.stop_reason == "tool_use":  # ran out of rounds mid-way
+                history.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": b.id, "content": "Stopped: too many steps."} for b in calls]})
+                history.append({"role": "assistant", "content": "I had to stop there because that took too many steps. Ask me a narrower question."})
+                reply = (reply + "\n\n" if reply else "") + "I had to stop there because that took too many steps. Ask me a narrower question."
+            return {"chat": chat, "reply": reply or "Done.", "proposals": new_proposals(chat, before), "tools": used}
+        except anthropic.AuthenticationError:
+            key_cache.update(key=None, t=0)
+            return {"error": "Claude didn't accept the API key. Add a new one on the Account tab."}, 400
+        except anthropic.RateLimitError:
+            return {"error": "Claude is busy or your API account hit its limit. Try again in a minute, or check your Claude Console billing."}, 429
+        except anthropic.APIStatusError as e:
+            return {"error": f"Claude returned an error ({e.status_code}). Try again."}, 502
+        except anthropic.APIConnectionError:
+            return {"error": "Couldn't reach Claude. Try again."}, 502
+        finally:
+            drop_dangling(history)
+            with lock:
+                msgs["busy"] = False
+
+    def drop_dangling(history):
+        """Keep the conversation valid if a turn failed midway: it must end with an assistant turn (or be empty)."""
+        while history and history[-1]["role"] == "user":
+            history.pop()
+            if history and history[-1]["role"] == "assistant" and any(getattr(b, "type", None) == "tool_use" for b in (history[-1]["content"] if isinstance(history[-1]["content"], list) else [])):
+                history.pop()
+
+    def new_proposals(chat, before):
+        with lock:
+            now = time.time()
+            for k in [k for k, v in proposals.items() if now - v["t"] > 900]:
+                del proposals[k]
+            return [public(p) for k, p in proposals.items() if p["chat"] == chat and k not in before]
+
+    def public(p):
+        return {k: v for k, v in p.items() if k not in ("chat",)}
+
+    @app.post("/api/assistant/approve")
+    def assistant_approve():
+        b = request_json()
+        with lock:
+            pr = proposals.pop(str(b.get("id") or ""), None)
+        if not pr or time.time() - pr["t"] > 900:
+            return {"error": "This proposal expired. Ask the assistant again."}, 400
+        with A.LOCK:
+            if pr["kind"] == "trade":
+                pos, err = A.open_position(pr["product"], pr["usd"], pr["stop_pct"] / 100, pr["tp_pct"] / 100, limit=pr["order"] == "limit")
+                if err:
+                    return {"error": err}, 400
+                return {"ok": True, "message": ("Limit buy placed." if pr["order"] == "limit" else "Bought.") + (" (paper)" if pos["paper"] else "")}
+            was = A.BOT["config"]["enabled"]
+            A.BOT["config"] = A.bot_clean(pr["settings"])
+            if A.BOT["config"]["enabled"] != was:
+                A.bot_log("", "on" if A.BOT["config"]["enabled"] else "off", "Switched " + ("on" if A.BOT["config"]["enabled"] else "off") + " by approving the AI assistant's proposal.")
+            if A.BOT["config"]["enabled"] and not was:
+                A.BOT["seen"], A.BOT["scanned"] = {}, 0
+            A.bot_log("", "on" if A.BOT["config"]["enabled"] else "off", "Settings changed by approving the AI assistant's proposal: " + pr["reason"][:200])
+            A.save_bot()
+            return {"ok": True, "message": "Auto-trader settings saved."}
+
+    @app.post("/api/assistant/new")
+    def assistant_new():
+        b = request_json()
+        with lock:
+            chats.pop(str(b.get("chat") or ""), None)
+        return {"ok": True}
+
+    @app.post("/api/anthropic-key")
+    def anthropic_key_upload():
+        if not A.KEY_UPLOAD:
+            from flask import abort
+            abort(404)
+        key = str(request_json().get("key") or "").strip()
+        if not key.startswith("sk-ant-") or len(key) > 300:
+            return {"error": "That doesn't look like a Claude API key (it starts with sk-ant-)."}, 400
+        import anthropic
+        try:
+            anthropic.Anthropic(api_key=key, timeout=20, max_retries=1).models.retrieve(MODEL)
+        except anthropic.AuthenticationError:
+            return {"error": "Claude didn't accept this key. Copy it again from the Claude Console."}, 400
+        except anthropic.APIError as e:
+            return {"error": f"Couldn't check the key with Claude ({str(e)[:120]})."}, 400
+        import base64
+        A.gcp_call("https://secretmanager.googleapis.com/v1/projects/{project}/secrets/" + SECRET + ":addVersion",
+                   {"payload": {"data": base64.b64encode(key.encode()).decode()}})
+        key_cache.update(key=key, t=time.time())
+        return {"ok": True}
+
+    def request_json():
+        from flask import request
+        return request.get_json(force=True, silent=True) or {}
