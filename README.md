@@ -110,7 +110,12 @@ Good to know for the cloud version:
   coins with at least $1M traded in 24 hours, because tiny coins jump on very little money.
 - **Portfolio.** Everything in your Coinbase account with its dollar value, your open trades and your trade history.
   "Add money" opens Coinbase: the app's key has no Transfer permission, so it can never move money in or out.
-- **Auto-trader.** Runs one rule from the Lab by itself. Google Cloud Scheduler wakes the site every 5 minutes; the bot
+- **Autopilot.** One switch on the Auto-trader tab (or ask the AI assistant to "start buying"): it tests about 3,000
+  settings on the 10 most traded coins, keeps those that made money both on older prices and on the unseen last third, sets
+  up the auto-trader with the best one and switches it on. It re-checks daily and stays in cash when nothing passes.
+- **Stock auto-tester.** On the Stocks tab: the four best settings from the stock research trade side by side on the Alpaca
+  paper account (practice money only), each with its own score, so they prove themselves on new prices.
+- **Auto-trader.** Runs one rule from the Lab by itself (candles from 5 minutes to 1 day). Google Cloud Scheduler wakes the site every 5 minutes; the bot
   looks at each coin once per completed candle (15 minutes or 1 hour), buys on the rule's signal with your stop-loss
   and take-profit, and sells on its exit signal or when the time limit ("Sell after, hours") is up. Options: market or
   limit buys (a limit buy waits one candle), and a market filter that only buys while Bitcoin's daily close is above its
@@ -119,7 +124,8 @@ Good to know for the cloud version:
   It paper trades unless the site is deployed with both `LIVE_TRADING=true` and `BOT_LIVE=true`.
   **Which coins:** your own list, or **auto-pick**, which scans every coin trading at least $10M, $1M or $100K a day once
   per candle, ranks the buy signals by strength and buys the strongest, up to "Most open at once".
-- **Lab.** Tests a rule on up to 90 days of real Coinbase prices, including fees, on one coin or on the top 10. Rules:
+- **Lab.** Tests a rule on real Coinbase prices, including fees: any coin (most traded, all, small or penny coins), candles
+  from 1 minute to 1 day, from the last week up to 5 years (at most 60,000 candles), on one coin or 10 of a group. Rules:
   trend (EMA crossover), dip-buy (RSI), breakout, dip-and-bounce (fell X% from the 24-hour high, then a green candle) and
   momentum (up X% within a few hours, at a new high), with the same stop, target, time limit, order type and market
   filter options as the auto-trader. If a rule loses money there, it will almost certainly lose money live.

@@ -118,7 +118,7 @@ gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$PN-c
 
 say "Building and deploying (a few minutes the first time)"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --service-account "$SA" \
-  --allow-unauthenticated --max-instances 1 --min-instances 0 --cpu 1 --memory 1Gi --timeout 300 \
+  --allow-unauthenticated --max-instances 1 --min-instances 0 --cpu 1 --memory 1Gi --timeout 900 \
   --set-secrets "$SECRETS" \
   --set-env-vars "^@^AUTH=on@STORE=firestore@DEMO=$DEMO@LIVE_TRADING=$LIVE_TRADING@MAX_ORDER_USD=$MAX_ORDER_USD@DAILY_LOSS_LIMIT_USD=$DAILY_LOSS_LIMIT_USD@ALLOWED_PRODUCTS=$ALLOWED_PRODUCTS@TIMEZONE=$TIMEZONE@KEY_UPLOAD=on@BOT_LIVE=$BOT_LIVE" \
   --quiet
@@ -127,7 +127,7 @@ URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value
 
 say "Auto-trader schedule (wakes the site every 5 minutes; the bot does nothing until you switch it on)"
 BOT_ARGS=(--location "$REGION" --schedule "*/5 * * * *" --time-zone "Etc/UTC" --uri "$URL/bot/tick" --http-method POST
-  --update-headers "X-Bot-Key=$(gcloud secrets versions access latest --secret desk-bot-key)" --attempt-deadline 120s)
+  --update-headers "X-Bot-Key=$(gcloud secrets versions access latest --secret desk-bot-key)" --attempt-deadline 600s)
 if gcloud scheduler jobs describe crypto-desk-bot --location "$REGION" >/dev/null 2>&1; then
   gcloud scheduler jobs update http crypto-desk-bot "${BOT_ARGS[@]}" >/dev/null
 else

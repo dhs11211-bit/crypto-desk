@@ -176,7 +176,8 @@ class FakeExchange:
 
     def get_public_candles(self, product_id, start, end, granularity):
         self._tick()
-        step = {"ONE_MINUTE": 60, "FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600, "ONE_DAY": 86400}.get(granularity, 60)
+        step = {"ONE_MINUTE": 60, "FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900, "THIRTY_MINUTE": 1800, "ONE_HOUR": 3600, "TWO_HOUR": 7200,
+                "SIX_HOUR": 21600, "ONE_DAY": 86400}.get(granularity, 60)
         n = max(1, min(350, (int(end) - int(start)) // step))
         k = math.sqrt(step / 60)
         r, p, out = random.Random(product_id + str(int(end) // 3600)), self.px[product_id], []
@@ -294,6 +295,18 @@ class FileStore:
         tmp.write_text(json.dumps(bot, indent=2))
         tmp.replace(BOT_FILE)
 
+    def load_doc(self, name):
+        try:
+            return json.loads((HERE / f"{name}{'-demo' if DEMO else ''}.json").read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def save_doc(self, name, obj):
+        f = HERE / f"{name}{'-demo' if DEMO else ''}.json"
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(obj, indent=1))
+        tmp.replace(f)
+
     def all_trades(self):
         if not TRADES_CSV.exists():
             return []
@@ -335,6 +348,13 @@ class FirestoreStore:
 
     def save_bot(self, bot):
         self.db.collection("desk").document(self.pre + "bot").set({"json": json.dumps(bot), "updated": now_str()})
+
+    def load_doc(self, name):
+        doc = self.db.collection("desk").document(self.pre + name).get()
+        return json.loads(doc.to_dict()["json"]) if doc.exists else {}
+
+    def save_doc(self, name, obj):
+        self.db.collection("desk").document(self.pre + name).set({"json": json.dumps(obj), "updated": now_str()})
 
     def all_trades(self):
         return [x.to_dict() for x in self._trades().order_by("closed", direction="ASCENDING").stream()]
@@ -950,32 +970,67 @@ def candles():
     return jsonify(sorted(cs, key=lambda c: c["t"]))
 
 
-HISTORY = {"FIVE_MINUTE": (300, 14), "FIFTEEN_MINUTE": (900, 30), "ONE_HOUR": (3600, 90), "ONE_DAY": (86400, 300)}  # candle seconds, days of history
+HISTORY = {"ONE_MINUTE": 60, "FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900, "THIRTY_MINUTE": 1800, "ONE_HOUR": 3600, "TWO_HOUR": 7200,
+           "SIX_HOUR": 21600, "ONE_DAY": 86400}  # candle sizes Coinbase offers, in seconds
+HISTORY_DAYS = {"ONE_MINUTE": 7, "FIVE_MINUTE": 14, "FIFTEEN_MINUTE": 30, "THIRTY_MINUTE": 60, "ONE_HOUR": 90, "TWO_HOUR": 180,
+                "SIX_HOUR": 365, "ONE_DAY": 300}  # default history when the page doesn't ask for a length
+MAX_HISTORY_CANDLES = 60000  # e.g. 5 years of 1-hour candles is 43,800; more than this would make the page slow
 
 
 @app.get("/api/history")
 def history():
-    """Real Coinbase candles for the Strategy Lab: up to 90 days, fetched 300 at a time and cached for 10 minutes."""
+    """Real Coinbase candles for the Strategy Lab: any coin, any candle size, up to 5 years. Cached for 10 minutes."""
     pid, gran = request.args.get("product", ""), request.args.get("granularity", "ONE_HOUR")
     if pid not in tradable() or gran not in HISTORY:
         abort(400)
-    return jsonify(history_candles(pid, gran))
+    days = int(min(1830, max(1, f(request.args.get("days"), HISTORY_DAYS[gran]))))
+    if days * 86400 // HISTORY[gran] > MAX_HISTORY_CANDLES:
+        most = MAX_HISTORY_CANDLES * HISTORY[gran] // 86400
+        return jsonify(error=f"That's more than {MAX_HISTORY_CANDLES:,} candles. With these candles, test at most {most:,} days, "
+                             "or pick bigger candles for a longer period."), 400
+    try:
+        return jsonify(history_candles(pid, gran, days))
+    except Exception as e:
+        return jsonify(error="Coinbase didn't send the price history (" + str(e)[:120] + "). Try again in a minute."), 502
 
 
-def history_candles(pid, gran):
-    sec, days = HISTORY[gran]
+def history_candles(pid, gran, days=None):
+    """Completed and current candles, oldest first. Fetched 300 at a time (Coinbase's limit), 6 requests in parallel, going back
+    until `days` or until the coin's first day on Coinbase."""
+    import concurrent.futures as cf
+    sec = HISTORY[gran]
+    days = days or HISTORY_DAYS[gran]
+
+    def chunk(s, t):
+        for attempt in range(4):
+            try:
+                return d(client.get_public_candles(product_id=pid, start=str(s), end=str(t), granularity=gran)).get("candles", [])
+            except Exception:
+                if attempt == 3:
+                    raise
+                time.sleep(0.6 * (attempt + 1))  # Coinbase limits how fast public prices can be read
 
     def get():
         end = int(time.time()) // sec * sec
         start, out, t = end - days * 86400, {}, end
-        while t > start:
-            s = max(start, t - 300 * sec)
-            for c in d(client.get_public_candles(product_id=pid, start=str(s), end=str(t), granularity=gran)).get("candles", []):
-                out[int(c["start"])] = {"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"])}
-            t = s
+        with cf.ThreadPoolExecutor(6) as ex:
+            while t > start:
+                spans = []
+                for _ in range(6):
+                    if t <= start:
+                        break
+                    s = max(start, t - 300 * sec)
+                    spans.append((s, t))
+                    t = s
+                got = list(ex.map(lambda st: chunk(*st), spans))
+                for cs in got:
+                    for c in cs:
+                        out[int(c["start"])] = {"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"])}
+                if not any(got):  # before the coin was listed: nothing older exists
+                    break
         return sorted(out.values(), key=lambda c: c["t"])
 
-    return cached(f"h:{pid}:{gran}", 600, get)
+    return cached(f"h:{pid}:{gran}:{days}", 600, get)
 
 
 def read_order_args():
@@ -1171,13 +1226,14 @@ def close():
 
 BOT_LIVE = env_bool("BOT_LIVE")      # the bot only uses real money if this AND LIVE_TRADING are on
 BOT_KEY = os.getenv("BOT_KEY", "")   # shared secret the scheduler sends in X-Bot-Key
-BOT_GRANS = {"FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600}
+BOT_GRANS = {"FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900, "THIRTY_MINUTE": 1800, "ONE_HOUR": 3600, "TWO_HOUR": 7200, "SIX_HOUR": 21600,
+             "ONE_DAY": 86400}
 BOT_RULES = ("ema", "rsi", "brk", "dip", "mom")
 BOT_DEFAULTS = {"enabled": False, "rule": "ema", "ef": 9, "es": 21, "rp": 14, "rl": 30, "rh": 70, "bl": 30, "dip_x": 5, "mom_x": 2, "mom_h": 4,
                 "granularity": "ONE_HOUR", "coins": ["BTC-USD", "ETH-USD", "SOL-USD"], "usd": 20, "stop_pct": 3, "tp_pct": 10, "hold_h": 0,
                 "filt": 0, "fill": "market", "max_trades": 3, "max_open": 1, "loss_limit": 10, "pick": "list", "min_vol": 10000000, "scan_max": 60}
 BOT_MIN_VOLS = (100000, 1000000, 10000000)
-BOT = {"config": dict(BOT_DEFAULTS), "seen": {}, "log": [], "last_run": "", "stopped_day": "", "scanned": 0}
+BOT = {"config": dict(BOT_DEFAULTS), "seen": {}, "log": [], "last_run": "", "stopped_day": "", "scanned": 0, "autopilot": {}}
 BOT.update({k: v for k, v in store.load_bot().items() if k in BOT})
 BOT["config"] = {**BOT_DEFAULTS, **BOT["config"]}
 
@@ -1195,7 +1251,7 @@ def bot_clean(c):
                filt=int(f(c.get("filt", out["filt"]))) if int(f(c.get("filt", out["filt"]))) in (0, 20, 50) else out["filt"],
                dip_x=num("dip_x", 1, 30), mom_x=num("mom_x", 0.5, 30), mom_h=num("mom_h", 1, 48, int), hold_h=num("hold_h", 0, 168, int),
                ef=num("ef", 2, 200, int), es=num("es", 3, 400, int), rp=num("rp", 2, 100, int), rl=num("rl", 1, 50), rh=num("rh", 50, 99),
-               bl=num("bl", 3, 250, int), usd=round(num("usd", 1, MAX_ORDER_USD), 2), stop_pct=num("stop_pct", 0.5, 20), tp_pct=num("tp_pct", 0.5, 50),
+               bl=num("bl", 3, 400, int), usd=round(num("usd", 1, MAX_ORDER_USD), 2), stop_pct=num("stop_pct", 0.5, 20), tp_pct=num("tp_pct", 0.5, 50),
                max_trades=num("max_trades", 1, 20, int), max_open=num("max_open", 1, 5, int), loss_limit=round(num("loss_limit", 1, DAILY_LOSS_LIMIT_USD), 2))
     if out["ef"] >= out["es"]:
         out["ef"] = max(2, out["es"] - 1)
@@ -1394,6 +1450,12 @@ def bot_tick(source="schedule"):
     if pnl <= -c["loss_limit"] and BOT["stopped_day"] != today():
         BOT["stopped_day"] = today()
         bot_log("", "stop", f"Lost ${-pnl:,.2f} today, which reaches the auto-trader's ${c['loss_limit']:,.2f} daily limit. No more buys until tomorrow.")
+    ap = BOT.get("autopilot") or {}
+    if ap.get("on") and ap.get("standby"):  # Autopilot found no setting worth trading: manage open trades, buy nothing
+        if ap.get("day") != today():
+            ap["day"] = today()
+            bot_log("", "skip", "Autopilot: staying in cash today, because no tested setting made money in both test periods.")
+        return "ran"
     trend = None
     lim = c["fill"] == "limit"
 
@@ -1411,14 +1473,14 @@ def bot_tick(source="schedule"):
         elif pnl <= -c["loss_limit"]:
             bot_log(pid, "skip", why + ". Buy signal, but the daily loss limit was reached.")
         else:
-            pos, err = open_position(pid, c["usd"], c["stop_pct"] / 100, c["tp_pct"] / 100, bot=True, limit=lim, wait_s=BOT_GRANS[gran])
+            pos, err = open_position(pid, c["usd"], c["stop_pct"] / 100, c["tp_pct"] / 100, bot=True, limit=lim, wait_s=min(3600, BOT_GRANS[gran]))
             if err:
                 bot_log(pid, "error", why + ". Buy signal, but: " + err)
                 return
             opened, open_now = opened + 1, open_now + 1
             if lim:
                 bot_log(pid, "wait", why + f". Buy signal: placed a limit buy for ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''} at {pos['limit']:,.6g}."
-                        f" It waits up to {BOT_GRANS[gran] // 60} minutes for the price, then cancels.")
+                        f" It waits up to {min(3600, BOT_GRANS[gran]) // 60} minutes for the price, then cancels.")
             else:
                 bot_log(pid, "buy", why + f". Bought ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''}"
                         + (f" at {pos['entry']:,.6g}, stop {pos['stop']:,.6g}, target {pos['tp']:,.6g}." if pos.get("entry") else "."))
@@ -1461,7 +1523,8 @@ def bot_view():
     return {"config": BOT["config"], "log": BOT["log"][:80], "last_run": BOT["last_run"], "today_trades": opened, "today_pnl": pnl,
             "open": [p for p in STATE["positions"].values() if p.get("bot")], "scheduled": bool(BOT_KEY),
             "mode": "paused" if LIVE and not BOT_LIVE else ("live" if LIVE else "paper"), "max_order_usd": MAX_ORDER_USD,
-            "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD, "grans": list(BOT_GRANS), "taker_fee": taker_fee(), "maker_fee": maker_fee()}
+            "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD, "grans": list(BOT_GRANS), "taker_fee": taker_fee(), "maker_fee": maker_fee(),
+            "autopilot": AUTOPILOT.view() if "AUTOPILOT" in globals() else None}
 
 
 @app.post("/bot/tick")
@@ -1470,9 +1533,20 @@ def bot_tick_route():
         abort(404)
     with LOCK:
         try:
-            return jsonify(result=bot_tick())
+            res = {"result": bot_tick()}
         finally:
             save_bot()
+    try:  # the daily Autopilot check takes a minute or two, so it runs outside the lock
+        if AUTOPILOT.due():
+            res["autopilot"] = AUTOPILOT.run("daily check")
+    except Exception as e:
+        res["autopilot"] = "error: " + str(e)[:200]
+    try:
+        if STOCKBOT:
+            res["stocks"] = STOCKBOT.tick()
+    except Exception as e:
+        res["stocks"] = "error: " + str(e)[:200]
+    return jsonify(res)
 
 
 @app.get("/api/bot")
@@ -1528,7 +1602,11 @@ import sys as _sys  # noqa: E402
 
 _sys.path.insert(0, str(HERE / "tools"))  # research.py: the backtest the assistant runs (same maths as the Lab)
 import stocks  # noqa: E402
-STOCKS = stocks.register(_sys.modules[__name__])  # US stocks on an Alpaca paper (practice) account
+STOCKS = stocks.register(_sys.modules[__name__])
+import autopilot  # noqa: E402
+AUTOPILOT = autopilot.register(_sys.modules[__name__])
+import stockbot  # noqa: E402
+STOCKBOT = stockbot.register(_sys.modules[__name__], STOCKS)  # US stocks on an Alpaca paper (practice) account
 import probe  # noqa: E402
 probe.register(_sys.modules[__name__])  # /probe: finds replies a content filter blocks
 import assistant  # noqa: E402

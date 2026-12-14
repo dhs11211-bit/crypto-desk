@@ -53,6 +53,7 @@ class Real:
     def positions(self): return self.t.get("/positions")
     def orders(self, status="open", limit=50): return self.t.get("/orders", {"status": status, "limit": limit, "nested": "true", "direction": "desc"})
     def submit(self, body): return self.t.post("/orders", body)
+    def order(self, oid): return self.t.get(f"/orders/{oid}", {"nested": "true"})
     def cancel(self, oid): return self.t.delete(f"/orders/{oid}")
     def close(self, sym): return self.t.delete(f"/positions/{sym}")
 
@@ -61,13 +62,13 @@ class Real:
         from alpaca.data.requests import StockSnapshotRequest
         return self.d.get_stock_snapshot(StockSnapshotRequest(symbol_or_symbols=list(syms), feed=DataFeed.IEX)) or {}
 
-    def bars(self, syms, tf, start, end):
+    def bars(self, syms, tf, start, end, feed="sip"):
         from alpaca.data.enums import Adjustment, DataFeed
         from alpaca.data.requests import StockBarsRequest
         from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
         n, unit = TF[tf][:2]
         req = StockBarsRequest(symbol_or_symbols=list(syms), timeframe=TimeFrame(n, TimeFrameUnit(unit)), start=start, end=end,
-                               feed=DataFeed.SIP, adjustment=Adjustment.ALL)
+                               feed=DataFeed.IEX if feed == "iex" else DataFeed.SIP, adjustment=Adjustment.ALL)
         return self.d.get_stock_bars(req) or {}
 
     def most_actives(self, top):
@@ -148,10 +149,25 @@ class Fake:
                 return [o for o in parents if any(l["status"] == "held" for l in o.get("legs") or [])]
             return [o for o in parents if o["status"] == "filled"][:limit]
 
+    def order(self, oid):
+        with self.lock:
+            self._move()
+            for o in self.ords:
+                if o["id"] == oid:
+                    return {**o, "legs": [x for x in self.ords if x["id"] in {l["id"] for l in o.get("legs") or []}] or o.get("legs")}
+            raise RuntimeError(json.dumps({"code": 40410000, "message": "order not found"}))
+
     def submit(self, b):
         with self.lock:
             if not self.open:
                 raise RuntimeError(json.dumps({"message": "market is closed"}))
+            if b["side"] == "sell":
+                s = b["symbol"]
+                if s not in self.pos or any(o["symbol"] == s and o["status"] == "held" for o in self.ords):
+                    raise RuntimeError(json.dumps({"code": 40310000, "message": "insufficient qty available for order"}))
+                self._sell(s, self.px[s])
+                self.ords[0]["client_order_id"] = b.get("client_order_id")
+                return self.ords[0]
             s, q = b["symbol"], int(b["qty"])
             p = self.px[s]
             if q * p > self.cash:
@@ -198,7 +214,7 @@ class Fake:
                               "prevDailyBar": {"c": self.prev[s], "v": 1.8e7 / p}}
             return out
 
-    def bars(self, syms, tf, start, end):
+    def bars(self, syms, tf, start, end, feed="sip"):
         sec = TF[tf][2]
         out = {}
         for s in syms:
@@ -463,7 +479,7 @@ def register(A):
                 "stop_pct": stop_pct, "tp_pct": tp_pct, "max_loss": round(qty * (px - stop), 2), "gain_at_tp": round(qty * (tp - px), 2),
                 "note": note, "paper": True}, None
 
-    def buy(sym, usd, stop_pct, tp_pct):
+    def buy(sym, usd, stop_pct, tp_pct, tag="desk"):
         p, err = plan(sym, usd, stop_pct, tp_pct)
         if err:
             return None, err
@@ -479,13 +495,13 @@ def register(A):
             return None, f"You already hold {p['symbol']}. Sell it first, or pick another stock."
         body = {"symbol": p["symbol"], "qty": str(p["qty"]), "side": "buy", "type": "market", "time_in_force": "gtc",
                 "order_class": "bracket", "take_profit": {"limit_price": str(p["tp"])}, "stop_loss": {"stop_price": str(p["stop"])},
-                "client_order_id": "desk-" + uuid.uuid4().hex[:20]}
+                "client_order_id": tag + "-" + uuid.uuid4().hex[:20]}
         try:
             o = need().submit(body)
         except Exception as e:
             msg = err_text(e)
             if "time_in_force" in msg:  # some accounts only take day brackets
-                body.update(time_in_force="day", client_order_id="desk-" + uuid.uuid4().hex[:20])
+                body.update(time_in_force="day", client_order_id=tag + "-" + uuid.uuid4().hex[:20])
                 try:
                     o = need().submit(body)
                 except Exception as e2:
@@ -630,4 +646,5 @@ def register(A):
         return jsonify(ok=True, equity=float(acct.get("equity") or 0))
 
     return SimpleNamespace(ready=lambda: bool(api()), lists=lists, details=details, plan=plan, buy=buy, sell=sell, summary=summary,
-                           bars=bars, clock=clock, fake=fake)
+                           bars=bars, clock=clock, fake=fake, need=need, api=api, cached=cached, asset_info=asset_info,
+                           quote_rows=quote_rows, when=when, cache=cache)

@@ -1,6 +1,7 @@
 """The desk's AI assistant: Claude, with tools that read the market, scan every coin, run backtests on real candles, and read
-the portfolio and auto-trader. It never trades by itself: it can only PROPOSE a trade or new auto-trader settings, and nothing
-happens until you press Approve in the app.
+the portfolio and auto-trader. It never places a trade itself: it can only PROPOSE a trade or new auto-trader settings, and
+nothing happens until you press Approve in the app. The one thing it may switch on directly, when you ask, is Autopilot with
+practice money (paper mode), which picks the auto-trader's settings from tested evidence; on a real-money site it can't.
 
 The agent loop runs here (Messages API, manual loop) because every tool needs this app's live data, its locks and its
 safety limits, and because trades need a person's approval between the model's turns.
@@ -21,10 +22,19 @@ sell. Talk to them in plain, friendly English, short paragraphs, no jargon witho
 unless they ask for detail.
 
 What you can do with your tools: look at the whole Coinbase market (every coin, including small cheap ones), check a coin in \
-detail, scan all coins right now for buy signals from a rule, backtest a rule on up to 90 days of real Coinbase prices with the \
-user's real fees, read their portfolio, open trades, history and auto-trader, and PROPOSE a trade or new auto-trader settings. \
+detail, scan all coins right now for buy signals from a rule, backtest a rule on real Coinbase prices (5-minute to 1-day candles, \
+up to 5 years back) with the user's real fees, read their portfolio, open trades, history and auto-trader, and PROPOSE a trade or new auto-trader settings. \
 A proposal shows up in the app with an Approve button: nothing is bought or changed until the user presses it. Never say you \
 bought, sold or changed something; say you proposed it.
+
+Autopilot: when the user asks you to start trading or buying for them, to "just make money", or to run things by \
+themselves, use the autopilot tool. For coins, Autopilot tests every rule on real prices of the 10 most traded coins, \
+picks the setting that made money in both test periods, sets up the auto-trader with it and switches it on; it re-checks \
+daily, and stays in cash if nothing passes. For stocks, it switches on the stock auto-tester, which trades the four best \
+settings from the stock research side by side on the Alpaca practice account and scores each one. With practice money you \
+may start or stop either directly with the tool when the user asks; tell them what it picked and why. Explain plainly that \
+this is a test with practice money: some settings pass by luck, so only a few weeks of results show whether it works, and \
+real money is a separate decision the user makes later.
 
 Be honest about what is and isn't possible. Nobody, including you, can reliably predict which coin will rise in the next few \
 hours. What you can do is apply tested rules to every coin, faster and more consistently than a person, and show the evidence. \
@@ -39,7 +49,7 @@ hours, limit orders) roughly broke even while the coins fell 36%.
 - Small coins have wide bid-ask spreads and jump on little money; stops can fill far below their price.
 Use your tools to check current data rather than repeating these numbers when the question is about now.
 
-US stocks: the app can also trade US stocks on the user's Alpaca PRACTICE (paper) account, never real money. Stock trades are whole shares, a market buy with a stop-loss and take-profit that Alpaca holds, only during regular market hours (9:30 to 16:00 New York time, weekdays). Only stocks listed on a US exchange; over-the-counter penny stocks can't be traded here. Stock trades have no commission, but cheap stocks have wide bid-ask spreads. The old pattern-day-trader rule ($25,000 minimum, 3 day trades in 5 days) was removed by FINRA in June 2026; Alpaca now uses intraday margin checks instead. The app has not yet tested any stock day-trading rule on past prices, so don't claim a stock strategy works; say it is untested. Stock prices from stock_market and stock_details are live from the IEX exchange; hourly history ends 15 minutes ago.
+US stocks: the app can also trade US stocks on the user's Alpaca PRACTICE (paper) account, never real money. Stock trades are whole shares, a market buy with a stop-loss and take-profit that Alpaca holds, only during regular market hours (9:30 to 16:00 New York time, weekdays). Only stocks listed on a US exchange; over-the-counter penny stocks can't be traded here. Stock trades have no commission, but cheap stocks have wide bid-ask spreads. The old pattern-day-trader rule ($25,000 minimum, 3 day trades in 5 days) was removed by FINRA in June 2026; Alpaca now uses intraday margin checks instead. The app's stock research (6 months of real prices, June to December 2026, 36 of the most active stocks, about 3,800 settings) found that most settings lost money; penny stocks under $5 did worst; the few settings that made money in both halves made 1% to 8% and may be luck. The stock auto-tester is testing the best of them on new prices; its results (autopilot tool, status) are the evidence to quote. Stock prices from stock_market and stock_details are live from the IEX exchange; hourly history ends 15 minutes ago.
 
 Rules for proposals: always include a stop-loss. Keep amounts within the app's limits (the tools tell you). Say plainly what \
 could go wrong and how much the stop-loss would lose. If the app is in paper mode, say the trade uses practice money. If a \
@@ -64,7 +74,7 @@ def tools_spec():
         },
         "required": ["rule"],
     }
-    gran = {"type": "string", "enum": ["FIFTEEN_MINUTE", "ONE_HOUR"]}
+    gran = {"type": "string", "enum": ["FIVE_MINUTE", "FIFTEEN_MINUTE", "THIRTY_MINUTE", "ONE_HOUR", "TWO_HOUR", "SIX_HOUR", "ONE_DAY"]}
     return [
         {"name": "market_overview", "description": "List Coinbase coins (all USD coins, small ones included) sorted by gainers, losers, "
          "volume or new listings, with price, 24h change and 24h dollar volume.",
@@ -82,11 +92,13 @@ def tools_spec():
              "min_volume_usd": {"type": "number", "description": "100000, 1000000 or 10000000"},
              "max_coins": {"type": "integer", "description": "How many coins to scan, most traded first. 5-150, default 60."}},
              "required": ["rule"]}},
-        {"name": "backtest", "description": "Test a rule on real Coinbase candles (1 hour: last 90 days; 15 minutes: last 30 days) with the "
+        {"name": "backtest", "description": "Test a rule on real Coinbase candles (any candle size from 5 minutes to 1 day; history up to 5 "
+         "years, default 90 days for 1-hour candles) with the "
          "user's real fees, on up to 10 coins. Reports return after fees, buy-and-hold, trades and win rate per coin, plus the result on the "
          "first two thirds and the last third of the period separately.",
          "input_schema": {"type": "object", "properties": {"rule": rule, "granularity": gran,
-             "products": {"type": "array", "items": {"type": "string"}, "description": "Up to 10 coins, e.g. [\"BTC-USD\"]. Empty = the 10 most traded."}},
+             "products": {"type": "array", "items": {"type": "string"}, "description": "Up to 10 coins, e.g. [\"BTC-USD\"]. Empty = the 10 most traded."},
+             "days": {"type": "integer", "description": "How far back to test, 7 to 1825 days. Keep candles x days under 60,000 candles (e.g. 5-minute candles: at most 200 days)."}},
              "required": ["rule"]}},
         {"name": "portfolio", "description": "The user's mode (paper or real money), cash, Coinbase holdings, open trades with profit or loss, "
          "today's result, recent closed trades, order limits, fees, and the auto-trader's settings, today's numbers and latest log.",
@@ -112,6 +124,15 @@ def tools_spec():
              "symbol": {"type": "string"}, "usd": {"type": "number", "description": "Dollars to spend; rounded down to whole shares."},
              "stop_pct": {"type": "number"}, "tp_pct": {"type": "number"}, "reason": {"type": "string", "description": "One or two plain sentences."}},
              "required": ["symbol", "usd", "stop_pct", "tp_pct", "reason"]}},
+        {"name": "autopilot", "description": "Start, stop or check Autopilot. market=crypto: tests every rule on real prices of the 10 "
+         "most traded coins, picks the best setting that made money in both test periods, applies it to the auto-trader and switches it "
+         "on (takes 1-2 minutes; re-checks daily; stays in cash if nothing passes). market=stocks: the stock auto-tester, four tested "
+         "settings trading side by side on the Alpaca practice account during market hours. Practice money only: on a real-money site, "
+         "crypto Autopilot can't be started from here. status returns what it picked and each tester's score so far.",
+         "input_schema": {"type": "object", "properties": {
+             "market": {"type": "string", "enum": ["crypto", "stocks"]}, "action": {"type": "string", "enum": ["start", "stop", "status"]},
+             "usd_per_stock_trade": {"type": "number", "description": "Stocks only: practice dollars per trade, default 1000."}},
+             "required": ["market", "action"]}},
         {"name": "propose_auto_trader", "description": "Propose new auto-trader settings (rule, candles, coins or auto-pick, amounts, limits, "
          "on/off). The app shows the user an Approve button; nothing changes until they press it.",
          "input_schema": {"type": "object", "properties": {
@@ -205,8 +226,10 @@ def register(A):
         import numpy as np
         import research as R
         c = rule_cfg(i.get("rule"))
-        gran = i.get("granularity") if i.get("granularity") in ("ONE_HOUR", "FIFTEEN_MINUTE") else "ONE_HOUR"
+        gran = i.get("granularity") if i.get("granularity") in A.BOT_GRANS else "ONE_HOUR"
         sec = A.BOT_GRANS[gran]
+        days = int(min(1825, max(7, A.f(i.get("days"), A.HISTORY_DAYS[gran]))))
+        days = min(days, A.MAX_HISTORY_CANDLES * sec // 86400)
         pids = [p.upper() for p in (i.get("products") or []) if isinstance(p, str)][:10] or [x["id"] for x in A.all_coins()[:10]]
         r = {"ema": {"s": "ema", "ef": c["ef"], "es": c["es"]}, "rsi": {"s": "rsi", "rp": c["rp"], "rl": c["rl"], "rh": c["rh"]},
              "brk": {"s": "brk", "bh": c["bl"] * sec / 3600}, "dip": {"s": "dip", "x": c["dip_x"] / 100},
@@ -216,15 +239,13 @@ def register(A):
         R.TAKER, R.MAKER = A.taker_fee(), A.maker_fee()
         btc_day = None
         if c["filt"]:
-            end = int(time.time())
-            raw = A.d(A.client.get_public_candles(product_id="BTC-USD", start=str(end - 300 * 86400), end=str(end), granularity="ONE_DAY")).get("candles", [])
-            btc_day = np.array(sorted((int(x["start"]), 0, 0, 0, A.f(x["close"])) for x in raw), dtype=float)
+            btc_day = np.array([(x["t"], 0, 0, 0, x["c"]) for x in A.history_candles("BTC-USD", "ONE_DAY", min(1830, days + 70))], dtype=float)
         rows = []
         for pid in pids:
             if pid not in A.tradable():
                 rows.append({"product": pid, "error": "not on Coinbase"})
                 continue
-            cs = np.array([(x["t"], x["o"], x["h"], x["l"], x["c"]) for x in A.history_candles(pid, gran)], dtype=float)
+            cs = np.array([(x["t"], x["o"], x["h"], x["l"], x["c"]) for x in A.history_candles(pid, gran, days)], dtype=float)
             if len(cs) < 120:
                 rows.append({"product": pid, "error": "not enough price history"})
                 continue
@@ -351,7 +372,30 @@ def register(A):
             out["warning_for_user"] = p["note"]
         return out
 
-    TOOLS = {"market_overview": t_market, "coin_details": t_coin, "scan_now": t_scan, "backtest": t_backtest, "portfolio": t_portfolio,
+    def t_autopilot(i):
+        act, mkt = i.get("action"), i.get("market")
+        if mkt == "stocks":
+            B = getattr(A, "STOCKBOT", None)
+            if not B:
+                return {"error": "The stock auto-tester isn't available on this server."}
+            stocks_ready()
+            if act in ("start", "stop"):
+                v = B.set_on(act == "start", i.get("usd_per_stock_trade"), source="the AI assistant (you asked)")
+            else:
+                v = B.view()
+            return {k: v[k] for k in ("enabled", "usd", "started", "testers", "open", "limits")} | {
+                "recent_trades": v["trades"][:10], "log": [f"{x['t']} {x['tester']} {x['sym']} {x['msg']}" for x in v["log"][:8]],
+                "market_open": stocks_ready().clock()["open"], "money": "Alpaca paper account: practice money"}
+        P = A.AUTOPILOT
+        if act == "status":
+            return P.view() | {"auto_trader": {k: A.BOT["config"][k] for k in ("enabled", "rule", "granularity", "coins", "usd", "stop_pct", "tp_pct")}}
+        if act == "start" and A.LIVE:
+            return {"error": "This site trades real money, so Autopilot can't be switched on from the chat. The user can switch it on "
+                             "themselves on the Auto-trader tab."}
+        msg = P.set_on(act == "start", source="the AI assistant (you asked)")
+        return {"result": msg, **P.view(), "money": "real money" if A.LIVE else "paper: practice money"}
+
+    TOOLS = {"autopilot": t_autopilot, "market_overview": t_market, "coin_details": t_coin, "scan_now": t_scan, "backtest": t_backtest, "portfolio": t_portfolio,
              "stock_market": t_stock_market, "stock_details": t_stock_details}
 
     def run_tool(name, inp, chat):

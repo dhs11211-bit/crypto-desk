@@ -267,10 +267,13 @@ a.row{text-decoration:none;color:var(--blue)}
     </div>
     <p class="gt">Real price history from Coinbase</p>
     <div class="group">
-     <label class="row"><span class="l">Coin</span><select id="bcoin" style="max-width:200px"></select></label>
-     <label class="row"><span class="l">Candles</span><select id="bgran" style="max-width:220px"><option value="FIVE_MINUTE">5 min · last 14 days</option><option value="FIFTEEN_MINUTE">15 min · last 30 days</option><option value="ONE_HOUR" selected>1 hour · last 90 days</option></select></label>
+     <label class="row"><span class="l">Which coins</span><select id="bset" style="max-width:220px"><option value="top">Most traded</option><option value="all">All coins</option><option value="small">Small coins (under $1M a day)</option><option value="penny">Penny coins (under $1)</option></select></label>
+     <label class="row"><span class="l">Coin</span><select id="bcoin" style="max-width:220px"></select></label>
+     <label class="row"><span class="l">Candles</span><select id="bgran" style="max-width:220px"><option value="ONE_MINUTE">1 minute</option><option value="FIVE_MINUTE">5 minutes</option><option value="FIFTEEN_MINUTE">15 minutes</option><option value="THIRTY_MINUTE">30 minutes</option><option value="ONE_HOUR" selected>1 hour</option><option value="TWO_HOUR">2 hours</option><option value="SIX_HOUR">6 hours</option><option value="ONE_DAY">1 day</option></select></label>
+     <label class="row"><span class="l">Period</span><select id="bper" style="max-width:220px"><option value="7">Last week</option><option value="30">Last month</option><option value="90" selected>Last 3 months</option><option value="180">Last 6 months</option><option value="365">Last year</option><option value="730">Last 2 years</option><option value="1825">Last 5 years</option><option value="custom">Custom…</option></select></label>
+     <label class="row" id="bperrow" hidden><span class="l">Days back <span class="mute" style="font-size:13px">(1 to 1825)</span></span><input id="bpern" type="number" min="1" max="1825" step="1" value="90" style="max-width:90px"></label>
     </div>
-    <div class="btns"><button class="big" id="runb">Run backtest</button><button class="big alt" id="manyb">Test on top 10 coins</button><button class="big alt" id="tobot">Use these settings in the Auto-trader</button></div>
+    <div class="btns"><button class="big" id="runb">Run backtest</button><button class="big alt" id="manyb">Test on 10 coins</button><button class="big alt" id="tobot">Use these settings in the Auto-trader</button></div>
    </div>
    <div class="detail">
     <h2 id="rtitle" style="font-size:17px">Pick a rule and press Run</h2>
@@ -285,6 +288,13 @@ a.row{text-decoration:none;color:var(--blue)}
   <div class="head"><div><h1>Auto-trader</h1><p class="sub">Trades one tested rule for you, around the clock, with a stop-loss on every buy.</p></div><span class="pill-badge" id="bmodeb">…</span></div>
   <div class="two-col">
    <div>
+    <p class="gt" style="margin-top:0">Autopilot</p>
+    <div class="group">
+     <label class="row"><span class="l"><b>Let Autopilot pick the settings</b><br><span class="mute" style="font-size:13px" id="apsub">Tests every rule on real prices, then trades the best one</span></span><input type="checkbox" class="sw" id="apon" aria-label="Autopilot on or off"></label>
+     <div id="aprow" hidden><div class="row" style="display:block"><span id="apmsg" style="font-size:14px;line-height:1.4"></span></div></div>
+    </div>
+    <p class="gf" id="apnote">Autopilot tests about 3,000 settings on the 10 most traded coins (1-hour and 15-minute candles), keeps only those that made money both on older prices and on the last weeks it never saw, and switches the auto-trader to the best one. It checks again every day, and stays in cash when nothing passes. Some settings pass by luck: watch it for a few weeks with practice money.</p>
+    <p class="gt">Auto-trader</p>
     <div class="group">
      <label class="row"><span class="l"><span class="bstate" id="bstate">Off</span><span class="mute" style="font-size:13px" id="bwhen"></span></span><input type="checkbox" class="sw" id="bon" aria-label="Auto-trader on or off"></label>
     </div>
@@ -307,7 +317,7 @@ a.row{text-decoration:none;color:var(--blue)}
      <label class="row" data-bs="dip"><span class="l">Buy after it falls from the 24h high by, %</span><input id="b_dip_x" type="number" min="1" max="30" step="0.5" style="max-width:90px"></label>
      <label class="row" data-bs="mom"><span class="l">Buy after it rises by, %</span><input id="b_mom_x" type="number" min="0.5" max="30" step="0.5" style="max-width:90px"></label>
      <label class="row" data-bs="mom"><span class="l">…within, hours</span><input id="b_mom_h" type="number" min="1" max="48" step="1" style="max-width:90px"></label>
-     <label class="row"><span class="l">Candles</span><select id="b_granularity" style="max-width:200px"><option value="FIFTEEN_MINUTE">15 minutes</option><option value="ONE_HOUR">1 hour</option></select></label>
+     <label class="row"><span class="l">Candles</span><select id="b_granularity" style="max-width:200px"><option value="FIVE_MINUTE">5 minutes</option><option value="FIFTEEN_MINUTE">15 minutes</option><option value="THIRTY_MINUTE">30 minutes</option><option value="ONE_HOUR">1 hour</option><option value="TWO_HOUR">2 hours</option><option value="SIX_HOUR">6 hours</option><option value="ONE_DAY">1 day</option></select></label>
     </div>
     <p class="gt">Money and limits</p>
     <div class="group">
@@ -363,6 +373,18 @@ a.row{text-decoration:none;color:var(--blue)}
      <div class="group" id="shist"><p class="empty">Buys and sells appear here.</p></div>
     </div>
    </div>
+   <p class="gt" style="margin-top:22px">Auto-tester · the best settings from the stock research, trading side by side</p>
+   <div class="group">
+    <label class="row"><span class="l"><b id="atstate">Off</b><br><span class="mute" style="font-size:13px" id="atsub">Practice money on your Alpaca paper account</span></span><input type="checkbox" class="sw" id="aton" aria-label="Stock auto-tester on or off"></label>
+    <label class="row"><span class="l">Practice dollars per trade</span><input id="atusd" type="number" min="50" step="50" value="1000" style="max-width:110px"></label>
+   </div>
+   <p class="gf" id="atnote">Four testers, each with its own score. Day testers sell before the close; the swing tester may hold overnight. Prices for the newest candles come from the IEX exchange. Results over a few weeks tell us whether any of these settings really works.</p>
+   <div class="two-col">
+    <div><div class="group" id="attest"><p class="empty">Loading…</p></div></div>
+    <div><p class="gt" style="margin-top:0">Open auto-tester trades</p><div class="group" id="atopen"><p class="empty">None.</p></div>
+     <p class="gt">Log</p><div class="group" id="atlog"><p class="empty">Nothing yet.</p></div>
+     <div class="btns"><button class="big alt" id="atrun">Check now</button></div></div>
+   </div>
   </div>
  </section>
  <section data-view="ai" hidden>
@@ -370,6 +392,7 @@ a.row{text-decoration:none;color:var(--blue)}
   <div id="aoff" hidden><div class="group"><p class="empty">The AI assistant needs a Claude API key. Add it on the <a class="lnk" href="#account">Account</a> tab.</p></div></div>
   <div class="chat" id="alog"></div>
   <div class="chips" id="achips">
+   <button>Start buying for me on Autopilot (practice money)</button>
    <button>Which coins look strongest right now?</button>
    <button>Scan the big coins for a dip-buy signal</button>
    <button>Test a momentum rule on small coins</button>
@@ -633,13 +656,18 @@ const opts=()=>({s:$('#strat').value,ef:clamp($('#ef').value,2,200,9)|0,es:clamp
  dx:clamp($('#dx').value,1,30,5)/100,mx:clamp($('#mx').value,.5,30,2)/100,mh:clamp($('#mh').value,1,48,4)|0,st:clamp($('#bst').value,0,30,3)/100,tp:clamp($('#btp').value,0,50,10)/100,hold:clamp($('#bhold').value,0,168,0)|0,
  filt:+$('#bfilt').value,fill:$('#bfill').value,fee:clamp($('#bfee').value,0,2,.6)/100,mk:clamp($('#bmk').value,0,2,.4)/100,slip:clamp($('#bslip').value,0,1,.05)/100});
 const needExit=o=>(o.s==='dip'||o.s==='mom')&&!o.tp&&!o.hold;
-const btcFor=async o=>o.filt?await hist('BTC-USD','ONE_DAY'):null;
+const labDays=()=>$('#bper').value==='custom'?clamp($('#bpern').value,1,1825,90)|0:+$('#bper').value;
+const btcFor=async o=>o.filt?await hist('BTC-USD','ONE_DAY',Math.min(1830,labDays()+o.filt+10)):null;
 let lastRes=null,labReady=false;const eqSvg=$('#eq'),HIST={};
-const labCoins=n=>TOPMODE?COINS.filter(c=>c.vol24>=MINVOL).slice(0,n).map(c=>c.id):S.products.slice(0,n);
-function labInit(){if(labReady||!S)return;const list=labCoins(40);if(!list.length)return;
- $('#bcoin').innerHTML=list.map(p=>`<option value="${esc(p)}">${esc(name(p))} (${esc(base(p))})</option>`).join('');if(list.includes(prod))$('#bcoin').value=prod;
+const labCoins=n=>{if(!TOPMODE)return S.products.slice(0,n);const g=$('#bset').value;
+ const L=g==='all'?COINS:g==='small'?COINS.filter(c=>c.vol24<MINVOL&&c.vol24>=20000):g==='penny'?COINS.filter(c=>c.price>0&&c.price<1&&c.vol24>=20000):COINS.filter(c=>c.vol24>=MINVOL);
+ return L.slice(0,n).map(c=>c.id)};
+const labOpt=p=>{const c=coinBy[p];return `<option value="${esc(p)}">${esc(name(p))} (${esc(base(p))})${c&&c.price?' · $'+esc(c.price<1?(+c.price.toPrecision(3)).toString():nf(c.price,2)):''}</option>`};
+function labList(){const list=labCoins(1000),cur=$('#bcoin').value;$('#bcoin').innerHTML=list.map(labOpt).join('')||'<option value="">No coins in this group right now</option>';
+ if(list.includes(cur))$('#bcoin').value=cur;else if(list.includes(prod))$('#bcoin').value=prod}
+function labInit(){if(labReady||!S)return;if(!labCoins(1).length)return;labList();
  $('#bfee').value=(S.taker_fee*100).toFixed(2);$('#bmk').value=((S.maker_fee??S.taker_fee)*100).toFixed(2);labReady=!TOPMODE||COINS.length>0}
-async function hist(p,g){const k=p+'|'+g;if(!HIST[k])HIST[k]=await api('/api/history?product='+encodeURIComponent(p)+'&granularity='+g);return HIST[k]}
+async function hist(p,g,days){const k=p+'|'+g+'|'+(days||'');if(!HIST[k])HIST[k]=await api('/api/history?product='+encodeURIComponent(p)+'&granularity='+g+(days?'&days='+days:''));return HIST[k]}
 function drawEq(){const r=lastRes;if(!r)return;const W=eqSvg.clientWidth,H=eqSvg.clientHeight;if(!W)return;eqSvg.setAttribute('viewBox',`0 0 ${W} ${H}`);
  const all=r.eq.concat(r.bhc);let lo=Math.min(...all),hi=Math.max(...all);const pd=(hi-lo)*.1||.01;lo-=pd;hi+=pd;
  const R=124,x=i=>i/(r.eq.length-1)*(W-R),y=v=>8+(hi-v)/(hi-lo)*(H-16);
@@ -654,18 +682,19 @@ function showRes(r,title){lastRes=r;$('#rtitle').textContent=title;drawEq();
  const F=[['Return after costs',pct(r.ret),cl(r.ret)],['Buy and hold',pct(r.bh),cl(r.bh)],['Trades',String(r.n),''],['Win rate',r.n?nf(r.win*100,0)+'%':'—',''],['Worst drawdown','−'+nf(r.dd*100,1)+'%',''],['Fees paid',nf(r.fees*100,2)+'%','dn']];
  $('#rfigs').innerHTML=F.map(f=>`<div class="tile" style="background:var(--fill2)"><span>${f[0]}</span><b class="${f[2]}">${esc(f[1])}</b></div>`).join('')}
 function verdict(head,body){const v=$('#verdict');v.hidden=false;v.innerHTML=`<b>${esc(head)}</b>${esc(body)}`}
-const granTxt=()=>$('#bgran').selectedOptions[0].text;
+const granTxt=()=>$('#bgran').selectedOptions[0].text+' candles · '+($('#bper').value==='custom'?labDays()+' days':$('#bper').selectedOptions[0].text.toLowerCase());
+$('#bset').addEventListener('change',labList);$('#bper').addEventListener('change',()=>{$('#bperrow').hidden=$('#bper').value!=='custom'});
 async function runOne(){const o=opts(),p=$('#bcoin').value,g=$('#bgran').value,b=$('#runb');if(!p)return;if(needExit(o)){verdict('Add a way out','This rule has no sell signal of its own. Set a take-profit or a “Sell after” time.');return}b.disabled=true;b.textContent='Loading real prices…';
- try{const cs=await hist(p,g),btc=await btcFor(o);if(cs.length<60)throw new Error('Coinbase doesn’t have enough price history for this coin yet.');const r=backtest(cs,o,btc),days=Math.round((cs.at(-1).t-cs[0].t)/86400);
+ try{const cs=await hist(p,g,labDays()),btc=await btcFor(o);if(cs.length<60)throw new Error('Coinbase doesn’t have enough price history for this coin and period. Pick a longer period or smaller candles.');const r=backtest(cs,o,btc),days=Math.round((cs.at(-1).t-cs[0].t)/86400);
   showRes(r,`${name(p)} · ${granTxt()}`);$('#many').hidden=true;
-  r.ret>0&&r.ret>r.bh?verdict('Made money and beat buy-and-hold',`${pct(r.ret)} after ${r.n} trades and ${nf(r.fees*100,2)}% in fees over ${days} days. One coin and one period can be luck, so press “Test on top 10 coins” to see if it holds up.`)
+  r.ret>0&&r.ret>r.bh?verdict('Made money and beat buy-and-hold',`${pct(r.ret)} after ${r.n} trades and ${nf(r.fees*100,2)}% in fees over ${days} days. One coin and one period can be luck, so press “Test on 10 coins” to see if it holds up.`)
   :r.ret>0?verdict('Made money, but holding did better',`The rule made ${pct(r.ret)}, but simply buying and holding made ${pct(r.bh)}. Trading added risk and fees without adding profit.`)
   :verdict('Lost money on real prices',`${pct(r.ret)} after ${r.n} trades over ${days} days. Fees alone cost ${nf(r.fees*100,2)}%. Try fewer, bigger trades (longer candles or slower settings), or don’t trade this rule.`)}
  catch(e){verdict('Couldn’t load prices',e.message)}b.disabled=false;b.textContent='Run backtest'}
 async function runMany(){const o=opts(),g=$('#bgran').value,b=$('#manyb'),list=labCoins(10),rs=[];if(!list.length)return;if(needExit(o)){verdict('Add a way out','This rule has no sell signal of its own. Set a take-profit or a “Sell after” time.');return}b.disabled=$('#runb').disabled=true;
  let btc=null;try{btc=await btcFor(o)}catch(e){}
- for(let i=0;i<list.length;i++){b.textContent=`Testing ${i+1} of ${list.length}…`;try{const cs=await hist(list[i],g);if(cs.length>=60)rs.push({p:list[i],r:backtest(cs,o,btc)})}catch(e){}}
- b.disabled=$('#runb').disabled=false;b.textContent='Test on top 10 coins';if(!rs.length){verdict('Couldn’t load prices','Try again in a minute.');return}
+ for(let i=0;i<list.length;i++){b.textContent=`Testing ${i+1} of ${list.length}…`;try{const cs=await hist(list[i],g,labDays());if(cs.length>=60)rs.push({p:list[i],r:backtest(cs,o,btc)})}catch(e){}}
+ b.disabled=$('#runb').disabled=false;b.textContent='Test on 10 coins';if(!rs.length){verdict('Couldn’t load prices','Try again in a minute.');return}
  rs.sort((a,b)=>b.r.ret-a.r.ret);const wins=rs.filter(x=>x.r.ret>0).length,beat=rs.filter(x=>x.r.ret>x.r.bh).length,avg=rs.reduce((a,x)=>a+x.r.ret,0)/rs.length,bh=rs.reduce((a,x)=>a+x.r.bh,0)/rs.length;
  showRes(rs[0].r,`Best coin: ${name(rs[0].p)} · ${granTxt()}`);$('#many').hidden=false;$('#mtitle').textContent=`Made money on ${wins} of ${rs.length} coins · average ${pct(avg)}, buy and hold ${pct(bh)}`;
  $('#mlist').innerHTML=rs.map(x=>`<div class="hrow">${ich(x.p)}<span class="m"><b>${esc(name(x.p))}</b><span>${x.r.n} trades · holding ${pct(x.r.bh)}</span></span><span class="v"><b class="${cl(x.r.ret)}">${pct(x.r.ret)}</b><span>fees ${nf(x.r.fees*100,1)}%</span></span></div>`).join('');
@@ -701,7 +730,15 @@ function renderBot(){const b=BV;if(!b)return;const c=b.config,on=c.enabled;
  if(!bDirty)bFill(c);
  $('#blog').innerHTML=b.log.length?b.log.map(l=>`<div class="lg"><i class="${esc(l.action)}" title="${esc(l.action)}">${ACT[l.action]||'·'}</i><div><b>${l.coin?esc(name(l.coin))+' · ':''}${esc({buy:'Bought',sell:'Sold',hold:'Holding',wait:'No signal',skip:'Signal skipped',error:'Problem',stop:'Stopped for today',on:'Switched on',off:'Switched off',paused:'Paused',scan:'Scanned the market'}[l.action]||l.action)}</b><br>${esc(l.msg)}<span>${esc(l.t)}</span></div></div>`).join(''):'<p class="empty">Nothing yet. Switch it on and it will log every decision here.</p>';
  $('#brun').disabled=!on||bBusy;$('#bclose').hidden=!b.open.length}
-async function loadBot(){try{BV=await api('/api/bot');renderBot()}catch(e){}}
+function renderAp(){const a=BV&&BV.autopilot;if(!a)return;$('#apon').checked=a.on;const busy=a.status==='testing';
+ const p=a.pick,t=a.on?(busy?'Testing every rule on real prices… about 1–2 minutes.':a.msg||''):'Off. Your own settings below are used.';
+ $('#aprow').hidden=!t;$('#apmsg').textContent=t+(a.on&&a.next_check&&!busy?' Next check: '+a.next_check+'.':'');
+ $('#apsub').textContent=a.on?(busy?'Testing…':a.standby?'On · staying in cash':p?'On · trading '+p.candles+' candles':'On'):'Tests every rule on real prices, then trades the best one'}
+async function loadBot(){try{BV=await api('/api/bot');renderBot();renderAp()}catch(e){}}
+$('#apon').addEventListener('change',async e=>{const on=e.target.checked;if(on&&!confirm('Switch on Autopilot? It tests every rule on real prices (1–2 minutes), then sets up the auto-trader with the best one and switches it on.'+(BV&&BV.mode==='live'?' This site trades REAL money.':' Paper mode: practice money.')))
+ {e.target.checked=false;return}
+ if(on){BV.autopilot={...BV.autopilot,on:true,status:'testing'};renderAp()}
+ try{const r=await api('/api/autopilot',{on});toast(r.result||'Done.');}catch(err){toast(err.message,true)}bDirty=false;loadBot();refresh()});
 async function bPost(path,body,msg){if(bBusy)return;bBusy=true;renderBot();try{BV=await api(path,body);if(path==='/api/bot')bDirty=false;renderBot();if(msg)toast(typeof msg==='function'?msg(BV):msg);refresh()}catch(e){toast(e.message,true);loadBot()}bBusy=false;renderBot()}
 $('#bon').addEventListener('change',e=>{const on=e.target.checked;bPost('/api/bot',{...(bDirty?bForm():{}),enabled:on},on?'Auto-trader is on.':'Auto-trader is off.')});
 $('#bsave').addEventListener('click',()=>{const f=bForm();if(!bFormCoinsOk(f)){toast('Pick at least one coin.',true);return}bPost('/api/bot',f,'Settings saved.')});
@@ -710,9 +747,9 @@ $('#bclose').addEventListener('click',()=>{if(confirm('Sell every open auto-trad
 document.addEventListener('input',e=>{if(e.target.closest('[data-view=bot] .group')&&e.target.id!=='bon'){bDirty=true;if(e.target.id==='b_rule')bToggleRows();if(e.target.classList.contains('ck'))bCount()}});
 document.addEventListener('change',e=>{if(e.target.id==='b_rule'||e.target.id==='b_pick'){bDirty=true;bToggleRows()}});
 $('#tobot').addEventListener('click',async()=>{const o=opts(),g=$('#bgran').value;if(!BV)await loadBot();if(!BV)return;
- const c={...BV.config,rule:o.s,ef:o.ef,es:o.es,rp:o.rp,rl:o.rl,rh:o.rh,bl:o.bl,dip_x:+(o.dx*100).toFixed(2),mom_x:+(o.mx*100).toFixed(2),mom_h:o.mh,granularity:g==='FIVE_MINUTE'?'FIFTEEN_MINUTE':g,
+ const c={...BV.config,rule:o.s,ef:o.ef,es:o.es,rp:o.rp,rl:o.rl,rh:o.rh,bl:o.bl,dip_x:+(o.dx*100).toFixed(2),mom_x:+(o.mx*100).toFixed(2),mom_h:o.mh,granularity:g==='ONE_MINUTE'?'FIVE_MINUTE':g,
   stop_pct:+(o.st*100).toFixed(2)||BV.config.stop_pct,tp_pct:+(o.tp*100).toFixed(2)||50,hold_h:o.hold,filt:o.filt,fill:o.fill==='lmt'?'limit':'market'};
- bFill(c);bDirty=true;location.hash='#bot';toast(g==='FIVE_MINUTE'?'Copied. The auto-trader uses 15-minute candles at the shortest. Press Save settings.':'Copied. Check the coins, then press Save settings.')});
+ bFill(c);bDirty=true;location.hash='#bot';toast(g==='ONE_MINUTE'?'Copied. The auto-trader uses 5-minute candles at the shortest. Press Save settings.':'Copied. Check the coins, then press Save settings.')});
 setInterval(()=>{if(!document.hidden&&view()==='bot')loadBot()},15000);
 wide.addEventListener('change',()=>{closeSheet();render(true)});
 $('#q').addEventListener('input',()=>render());
@@ -729,7 +766,7 @@ function md(t){const lines=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(
  return h+(list?'</ul>':'')}
 const aiSave=()=>{try{sessionStorage.setItem('ai-log',$('#alog').innerHTML);sessionStorage.setItem('ai-chat',AI.chat)}catch(e){}};
 function aiAdd(cls,html){const d=document.createElement('div');d.className=cls;d.innerHTML=html;$('#alog').append(d);d.scrollIntoView({block:'end',behavior:'smooth'});return d}
-const TOOLN={market_overview:'market list',coin_details:'coin details',scan_now:'market scan',backtest:'backtest on real prices',portfolio:'your portfolio',propose_trade:'trade proposal',propose_auto_trader:'auto-trader proposal',stock_market:'stock list',stock_details:'stock details',propose_stock_trade:'stock proposal'};
+const TOOLN={autopilot:'Autopilot',market_overview:'market list',coin_details:'coin details',scan_now:'market scan',backtest:'backtest on real prices',portfolio:'your portfolio',propose_trade:'trade proposal',propose_auto_trader:'auto-trader proposal',stock_market:'stock list',stock_details:'stock details',propose_stock_trade:'stock proposal'};
 const bLabel=k=>{const el=$('#b_'+k),l=el?.closest('.row')?.querySelector('.l');return l?l.firstChild.textContent.trim():k==='enabled'?'Auto-trader':k==='products'?'Coins':k};
 const bVal=(k,v)=>{if(typeof v==='boolean')return v?'On':'Off';if(Array.isArray(v))return v.map(base).join(', ')||'none';const o=$('#b_'+k)?.querySelector(`option[value="${CSS.escape(String(v))}"]`);return o?o.textContent:String(v)};
 function propHtml(p){if(p.kind==='stock')return`<b>Practice buy: ${p.qty} share${p.qty===1?'':'s'} of ${esc(p.symbol)}</b>${esc(p.name||'')} · around $${nf(p.price,p.price<1?4:2)} · about ${usd(p.qty*p.price)}<br>Stop-loss ${p.stop_pct}% (lose about ${usd(p.max_loss)}) · take-profit ${p.tp_pct}%<div class="why">${esc(p.reason)}</div><div class="acts"><button data-ok="${esc(p.id)}">Approve</button><button class="no" data-no="${esc(p.id)}">Dismiss</button></div>`;
@@ -775,8 +812,24 @@ function sList(){const L=SV.lists;if(!L)return;const rows=L[SV.list]||[];
  $('#slist').innerHTML=rows.length?rows.map(srow).join(''):`<p class="empty">${L.note?esc(L.note):'Nothing here right now.'}</p>`;
  document.querySelectorAll('#sseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===SV.list))}
 async function sLoadLists(){try{SV.lists=await api('/api/stocks/lists');sList()}catch(e){$('#slist').innerHTML='<p class="empty">'+esc(e.message)+'</p>'}}
+let AT=null,atBusy=false;
+const atAct={buy:'B',sell:'S',skip:'–',error:'!',on:'✓',off:'○'};
+function atRender(){const a=AT;if(!a)return;$('#aton').checked=a.enabled;$('#atstate').textContent=a.enabled?'On':'Off';$('#atstate').className=a.enabled?'up':'';
+ if(document.activeElement!==$('#atusd'))$('#atusd').value=a.usd;$('#atsub').textContent=(a.started?'Testing since '+a.started.slice(0,10)+' · ':'')+'practice money on your Alpaca paper account';
+ $('#attest').innerHTML=a.testers.map(t=>`<div class="row" style="display:block;padding:12px 16px"><b>${esc(t.id)} · ${esc(t.name)}</b> <span class="mute">${t.mode==='day'?'day trades':'swing'} · ${t.tf==='15Min'?'15-min':'1-hour'} candles</span>
+  <div style="font-size:13px;color:var(--ink2);margin:3px 0">${esc(t.desc)}<br>Research: ${esc(t.research)}</div>
+  <div style="font-size:14px"><b class="${cl(t.pnl)}">${t.trades?sgn(t.pnl):'No trades yet'}</b>${t.trades?` · ${t.trades} trade${t.trades>1?'s':''}, ${t.wins} won`:''}${t.open.length?' · holding '+esc(t.open.join(', ')):''}${t.last_check?` <span class="mute">· checked the ${esc(t.last_check.candle)} candle, ${t.last_check.stocks} stocks</span>`:''}</div></div>`).join('');
+ $('#atopen').innerHTML=a.open.length?a.open.map(p=>`<div class="hrow"><span class="m"><b>${esc(p.symbol)} <span class="mute">· tester ${esc(p.tester)}</span></b><span>${p.qty} shares at ${usd(p.entry||0)} · stop ${usd(p.stop||0)} · target ${usd(p.tp||0)}${p.selling?' · selling':''}</span></span><span class="v"><b class="${cl(p.pnl||0)}">${p.pnl==null?'—':sgn(p.pnl)}</b><span>${p.price?usd(p.price):''}</span></span></div>`).join(''):'<p class="empty">None.</p>';
+ $('#atlog').innerHTML=a.log.length?a.log.slice(0,40).map(l=>`<div class="lg"><i class="${esc(l.action)}">${atAct[l.action]||'·'}</i><div><b>${l.tester?'Tester '+esc(l.tester)+' · ':''}${l.sym?esc(l.sym):''}</b>${l.tester||l.sym?'<br>':''}${esc(l.msg)}<span>${esc(l.t)}</span></div></div>`).join(''):'<p class="empty">Nothing yet. Switch it on; it acts while the market is open.</p>';
+ $('#atrun').disabled=!a.enabled||atBusy}
+async function atLoad(){try{AT=await api('/api/stocks/auto');atRender()}catch(e){}}
+async function atPost(path,body,msg){if(atBusy)return;atBusy=true;atRender();try{AT=await api(path,body);atRender();if(msg)toast(typeof msg==='function'?msg(AT):msg)}catch(e){toast(e.message,true);atLoad()}atBusy=false;atRender()}
+$('#aton').addEventListener('change',e=>{const on=e.target.checked;if(on&&!confirm('Switch on the stock auto-tester? It buys and sells by itself on your Alpaca PRACTICE account while the market is open.')){e.target.checked=false;return}
+ atPost('/api/stocks/auto',{enabled:on,usd:+$('#atusd').value},on?'Stock auto-tester is on (practice money).':'Stock auto-tester is off.')});
+$('#atusd').addEventListener('change',()=>atPost('/api/stocks/auto',{usd:+$('#atusd').value},'Saved.'));
+$('#atrun').addEventListener('click',()=>atPost('/api/stocks/auto/run',{},a=>a.result==='market closed'?'The market is closed now.':'Checked. See the log.'));
 async function sStatus(){try{const r=await api('/api/stocks');SV.ready=r.ready;$('#alpw').hidden=!r.can_upload;$('#soff').hidden=r.ready;$('#son').hidden=!r.ready;
-  if(r.ready){SV.s=r;sRender();if(!SV.lists)sLoadLists()}else $('#smkt').textContent='Not connected'}catch(e){toast(e.message,true)}}
+  if(r.ready){SV.s=r;sRender();if(!SV.lists)sLoadLists();atLoad()}else $('#smkt').textContent='Not connected'}catch(e){toast(e.message,true)}}
 function sRender(){const r=SV.s;if(!r)return;
  $('#smkt').textContent=r.market_open?'Market open · practice money':'Market closed · opens '+r.next_open;
  $('#seq').textContent=usd(r.equity);$('#scash').textContent=usd(r.cash);$('#stoday').textContent=r.today==null?'—':sgn(r.today);$('#stoday').className=r.today==null?'':cl(r.today);
