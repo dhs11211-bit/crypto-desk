@@ -1529,6 +1529,8 @@ import sys as _sys  # noqa: E402
 _sys.path.insert(0, str(HERE / "tools"))  # research.py: the backtest the assistant runs (same maths as the Lab)
 import stocks  # noqa: E402
 STOCKS = stocks.register(_sys.modules[__name__])  # US stocks on an Alpaca paper (practice) account
+import probe  # noqa: E402
+probe.register(_sys.modules[__name__])  # /probe: finds replies a content filter blocks
 import assistant  # noqa: E402
 
 assistant.register(_sys.modules[__name__])

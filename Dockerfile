@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py assistant.py stocks.py ./
+COPY app.py assistant.py stocks.py probe.py ./
 COPY tools/research.py tools/stock_research.py ./tools/
 COPY static ./static
 ENV PYTHONUNBUFFERED=1
