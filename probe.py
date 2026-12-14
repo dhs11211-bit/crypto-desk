@@ -16,8 +16,11 @@ async function get(u){try{const r=await fetch(u);const t=await r.text();JSON.par
  for(const k in g){for(let i=0;i<g[k];i+=20){const n=Math.min(20,g[k]-i);
    if(!(await get(`/api/probe/item?g=${k}&i=${i}&n=${n}`))){for(let j=i;j<i+n;j++)if(!(await get(`/api/probe/item?g=${k}&i=${j}&n=1`)))blocked.push([k,j])}
    done+=n;s.textContent=`Checked ${done} of ${total} pieces…`}}
- await fetch('/api/probe/report',{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify({blocked})});
- s.innerHTML=`<b>Done.</b> Checked ${total} pieces; ${blocked.length} could not get through. The result has been sent to the site. You can tell Claude it's finished.`})()
+ const tests={};const T=['/api/status','/api/coins','/api/bot','/api/stocks','/api/assistant','/api/probe/full?w=status','/api/probe/full?w=coins',
+  '/api/probe/full?w=status&z=1','/api/probe/full?w=coins&z=1'];for(const kb of [1,4,8,16,32,64])T.push('/api/probe/pad?kb='+kb);
+ for(const u of T){s.textContent='Checking whole replies… '+Object.keys(tests).length+' of '+T.length;tests[u]=await get(u)}
+ await fetch('/api/probe/report',{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify({blocked,tests})});
+ const nb=Object.values(tests).filter(x=>!x).length;s.innerHTML=`<b>Done.</b> Checked ${total} pieces and ${T.length} whole replies; ${blocked.length+nb} could not get through. The result has been sent to the site. You can tell Claude it's finished.`})()
 </script></body></html>"""
 
 
@@ -46,6 +49,20 @@ def register(A):
         i, n = int(request.args.get("i", 0)), max(1, min(20, int(request.args.get("n", 1))))
         return jsonify(g[i:i + n])
 
+    @app.get("/api/probe/full")
+    def probe_full():
+        w = request.args.get("w")
+        data = app.view_functions["status" if w == "status" else "coins"]().get_json()
+        if request.args.get("z"):  # same content, every letter shifted: shows whether the words themselves are the trigger
+            body = json.dumps(data)
+            return jsonify(blob="".join(chr(ord(ch) + 1) if ch.isalpha() and ch not in "zZ" else ch for ch in body).replace('"', "'"))
+        return jsonify(data)
+
+    @app.get("/api/probe/pad")
+    def probe_pad():
+        kb = max(1, min(64, int(request.args.get("kb", 1))))
+        return jsonify(pad="x" * (kb * 1024))
+
     @app.post("/api/probe/report")
     def probe_report():
         b = request.get_json(force=True, silent=True) or {}
@@ -56,5 +73,5 @@ def register(A):
                 out.append({"group": k, "item": gs[k][int(i)]})
             except (KeyError, IndexError, ValueError, TypeError):
                 pass
-        print("PROBE REPORT", json.dumps({"blocked": len(out), "items": out})[:20000], flush=True)
+        print("PROBE REPORT", json.dumps({"blocked": len(out), "items": out, "tests": b.get("tests")})[:20000], flush=True)
         return jsonify(ok=True)
