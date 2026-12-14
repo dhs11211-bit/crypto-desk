@@ -39,10 +39,12 @@ hours, limit orders) roughly broke even while the coins fell 36%.
 - Small coins have wide bid-ask spreads and jump on little money; stops can fill far below their price.
 Use your tools to check current data rather than repeating these numbers when the question is about now.
 
+US stocks: the app can also trade US stocks on the user's Alpaca PRACTICE (paper) account, never real money. Stock trades are whole shares, a market buy with a stop-loss and take-profit that Alpaca holds, only during regular market hours (9:30 to 16:00 New York time, weekdays). Only stocks listed on a US exchange; over-the-counter penny stocks can't be traded here. Stock trades have no commission, but cheap stocks have wide bid-ask spreads. The old pattern-day-trader rule ($25,000 minimum, 3 day trades in 5 days) was removed by FINRA in June 2026; Alpaca now uses intraday margin checks instead. The app has not yet tested any stock day-trading rule on past prices, so don't claim a stock strategy works; say it is untested. Stock prices from stock_market and stock_details are live from the IEX exchange; hourly history ends 15 minutes ago.
+
 Rules for proposals: always include a stop-loss. Keep amounts within the app's limits (the tools tell you). Say plainly what \
 could go wrong and how much the stop-loss would lose. If the app is in paper mode, say the trade uses practice money. If a \
 backtest of the idea loses money, say so and don't propose it as a money maker. If the user asks for something the app can't \
-do (stocks, shorting, moving money), say so and suggest what they can do instead."""
+do (shorting, real-money stocks, moving money), say so and suggest what they can do instead."""
 
 
 def tools_spec():
@@ -95,6 +97,21 @@ def tools_spec():
              "product": {"type": "string"}, "usd": {"type": "number"}, "stop_pct": {"type": "number"}, "tp_pct": {"type": "number"},
              "order": {"type": "string", "enum": ["market", "limit"]}, "reason": {"type": "string", "description": "One or two plain sentences."}},
              "required": ["product", "usd", "stop_pct", "tp_pct", "order", "reason"]}},
+        {"name": "stock_market", "description": "US stocks (Alpaca, practice account): the most active stocks today, today's biggest "
+         "gainers and losers, or the busiest stocks under $5 a share, with price, % change today and dollar volume. Prices are live from "
+         "the IEX exchange.",
+         "input_schema": {"type": "object", "properties": {"list": {"type": "string", "enum": ["active", "gainers", "losers", "cheap"]},
+             "limit": {"type": "integer", "description": "1-40, default 15"}}, "required": ["list"]}},
+        {"name": "stock_details", "description": "One US stock: price, bid/ask spread, today's change, high and low, dollar volume, hourly "
+         "RSI and trend, 5-day change and average daily range. Also says if the stock can't be traded here (e.g. over-the-counter).",
+         "input_schema": {"type": "object", "properties": {"symbol": {"type": "string", "description": "e.g. AAPL"}}, "required": ["symbol"]}},
+        {"name": "propose_stock_trade", "description": "Propose buying whole shares of a US stock on the user's Alpaca PRACTICE account, "
+         "with a stop-loss and take-profit that Alpaca holds (a bracket order). Only while the market is open. The app shows an Approve "
+         "button; nothing is bought until the user presses it.",
+         "input_schema": {"type": "object", "properties": {
+             "symbol": {"type": "string"}, "usd": {"type": "number", "description": "Dollars to spend; rounded down to whole shares."},
+             "stop_pct": {"type": "number"}, "tp_pct": {"type": "number"}, "reason": {"type": "string", "description": "One or two plain sentences."}},
+             "required": ["symbol", "usd", "stop_pct", "tp_pct", "reason"]}},
         {"name": "propose_auto_trader", "description": "Propose new auto-trader settings (rule, candles, coins or auto-pick, amounts, limits, "
          "on/off). The app shows the user an Approve button; nothing changes until they press it.",
          "input_schema": {"type": "object", "properties": {
@@ -240,12 +257,23 @@ def register(A):
                 pos.append(row)
             trades = [{k: t.get(k) for k in ("product", "opened", "closed", "pnl", "reason", "bot", "paper")} for t in A.STATE["trades"][:10]]
             bv = A.bot_view()
+            stocks = None
+            S = getattr(A, "STOCKS", None)
+            if S and S.ready():
+                try:
+                    sm = S.summary()
+                    stocks = {k: sm[k] for k in ("equity", "cash", "today", "market_open", "next_open", "next_close", "positions", "history")}
+                    stocks["history"] = stocks["history"][:10]
+                    stocks["account"] = "Alpaca paper (practice money)"
+                except Exception as e:
+                    stocks = {"error": str(e)[:200]}
             return {"mode": "demo" if A.DEMO else ("real money" if A.LIVE else "paper (practice money)"),
                     "cash_usd": round(bal.get("USD", 0) + bal.get("USDC", 0), 2),
                     "holdings": [h for h in A.holdings(bal) if (h.get("usd") or 0) >= 0.5][:15], "open_trades": pos,
                     "today_result_usd": round(A.realized_today(not A.LIVE), 2), "recent_trades": trades,
                     "limits": {"max_per_order_usd": A.MAX_ORDER_USD, "daily_loss_limit_usd": A.DAILY_LOSS_LIMIT_USD},
                     "fees": {"market": A.taker_fee(), "limit": A.maker_fee()},
+                    "stocks": stocks or "not connected (no Alpaca keys yet)",
                     "auto_trader": {"mode": bv["mode"], "config": bv["config"], "today_trades": bv["today_trades"], "today_pnl": bv["today_pnl"],
                                     "log": [f"{x['t']} {x['action']} {x['coin']} {x['msg']}" for x in bv["log"][:8]]}}
 
@@ -281,7 +309,50 @@ def register(A):
             proposals[pr["id"]] = pr
         return {"proposed": True, "changes_old_new": changes, "note": "Shown to the user with an Approve button. Nothing changes until they press it."}
 
-    TOOLS = {"market_overview": t_market, "coin_details": t_coin, "scan_now": t_scan, "backtest": t_backtest, "portfolio": t_portfolio}
+    def stocks_ready():
+        S = getattr(A, "STOCKS", None)
+        if not S or not S.ready():
+            raise LookupError("Stocks aren't connected: the user needs to add their Alpaca paper-trading keys on the Account tab.")
+        return S
+
+    def t_stock_market(i):
+        S = stocks_ready()
+        kind = i.get("list") if i.get("list") in ("active", "gainers", "losers", "cheap") else "active"
+        lim = max(1, min(40, int(i.get("limit") or 15)))
+        ls = S.lists()
+        out = {"list": kind, "stocks": ls.get(kind, [])[:lim], "market_open": S.clock()["open"]}
+        if ls.get("note"):
+            out["note"] = ls["note"]
+        return out
+
+    def t_stock_details(i):
+        S = stocks_ready()
+        d = S.details(i.get("symbol", ""))
+        if not d.get("error"):
+            d["market_open"] = S.clock()["open"]
+        return d
+
+    def t_propose_stock(i, chat):
+        S = stocks_ready()
+        with A.LOCK:
+            p, err = S.plan(i.get("symbol"), i.get("usd"), i.get("stop_pct"), i.get("tp_pct"))
+        if err:
+            return {"error": err}
+        pr = {"id": uuid.uuid4().hex[:12], "chat": chat, "kind": "stock", "t": time.time(), "symbol": p["symbol"], "name": p["name"],
+              "usd": float(i.get("usd")), "qty": p["qty"], "price": p["price"], "stop_pct": p["stop_pct"], "tp_pct": p["tp_pct"],
+              "max_loss": p["max_loss"], "reason": str(i.get("reason", ""))[:400], "paper": True}
+        with lock:
+            proposals[pr["id"]] = pr
+        out = {"proposed": True, "note": "Shown to the user with an Approve button. Nothing is bought until they press it.",
+               "shares": p["qty"], "approx_price": p["price"], "cost": p["cost"], "max_loss_usd_if_stop_hits": p["max_loss"]}
+        if not S.clock()["open"]:
+            out["warning"] = "The market is closed now, so Approve will be refused until it opens."
+        if p["note"]:
+            out["warning_for_user"] = p["note"]
+        return out
+
+    TOOLS = {"market_overview": t_market, "coin_details": t_coin, "scan_now": t_scan, "backtest": t_backtest, "portfolio": t_portfolio,
+             "stock_market": t_stock_market, "stock_details": t_stock_details}
 
     def run_tool(name, inp, chat):
         try:
@@ -289,9 +360,13 @@ def register(A):
                 return t_propose_trade(inp, chat)
             if name == "propose_auto_trader":
                 return t_propose_bot(inp, chat)
+            if name == "propose_stock_trade":
+                return t_propose_stock(inp, chat)
             if name in TOOLS:
                 return TOOLS[name](inp or {})
             return {"error": "unknown tool"}
+        except LookupError as e:
+            return {"error": str(e)}
         except Exception as e:
             return {"error": f"{type(e).__name__}: {str(e)[:300]}"}
 
@@ -392,6 +467,11 @@ def register(A):
         if not pr or time.time() - pr["t"] > 900:
             return {"error": "This proposal expired. Ask the assistant again."}, 400
         with A.LOCK:
+            if pr["kind"] == "stock":
+                r, err = stocks_ready().buy(pr["symbol"], pr["usd"], pr["stop_pct"], pr["tp_pct"])
+                if err:
+                    return {"error": err}, 400
+                return {"ok": True, "message": f"Bought {r['qty']} {r['symbol']} (practice money). Alpaca holds the stop-loss and take-profit."}
             if pr["kind"] == "trade":
                 pos, err = A.open_position(pr["product"], pr["usd"], pr["stop_pct"] / 100, pr["tp_pct"] / 100, limit=pr["order"] == "limit")
                 if err:

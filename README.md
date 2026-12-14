@@ -127,7 +127,17 @@ Good to know for the cloud version:
   1,500 combinations of the rules above, tuning on the first 4 months and reporting the last 2 (which the tuning never
   saw). It uses exactly the same calculation as the Lab. Needs `numpy`.
 
-- **AI assistant.** A chat with Claude (Anthropic's AI) that can look at live prices, scan every coin, check one coin's
+- **Stocks (practice money).** US stocks on a free Alpaca paper-trading account: today's most active stocks, gainers,
+  losers and the busiest stocks under $5, search, a 3-day chart, and buying with a stop-loss and take-profit that Alpaca
+  itself holds (a bracket order). Whole shares only, during regular market hours, and only stocks listed on a US exchange
+  (no over-the-counter penny stocks). It always uses Alpaca's paper service: real-money keys are refused. To connect it,
+  sign up at alpaca.markets, switch to your Paper account, generate API keys and paste both on the Account tab (they're
+  stored in your Google Cloud Secret Manager). On your computer, set `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` in `.env`.
+  Since June 2026 FINRA no longer has the $25,000 pattern-day-trader minimum; Alpaca checks intraday margin instead.
+- **Stock research.** `bash research_stocks.sh` (in Cloud Shell, after adding your Alpaca keys) runs
+  `tools/stock_research.py` as a one-off Cloud Run job: the same rules as the coin research on 6 months of real prices for
+  today's most active stocks, in three price groups, as day trades (sold by the close) and as swing trades.
+- **AI assistant.** A chat with Claude (Anthropic's AI) that can look at live prices, scan every coin, look up stocks, check one coin's
   trend and RSI, run a backtest on real prices with your fees, and read your portfolio. It can *propose* a trade or new
   auto-trader settings, shown as a card with an Approve button: it never trades by itself, and every proposal stays
   inside the site's limits. It needs your own Claude API key from console.anthropic.com (billed by Anthropic,

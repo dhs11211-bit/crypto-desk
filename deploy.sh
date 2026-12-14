@@ -85,6 +85,9 @@ fi
 if ! secret_exists anthropic-key; then  # an empty slot for the AI assistant's Claude API key (Account tab > Connect AI assistant)
   gcloud secrets create anthropic-key --replication-policy=automatic >/dev/null
 fi
+if ! secret_exists alpaca-key; then  # an empty slot for your Alpaca PAPER trading keys (Account tab > Stocks)
+  gcloud secrets create alpaca-key --replication-policy=automatic >/dev/null
+fi
 if has_version coinbase-key; then
   SECRETS="$SECRETS,COINBASE_KEY_JSON=coinbase-key:latest"
 else
@@ -100,13 +103,13 @@ if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
   sleep 10  # let the new account propagate
 fi
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role=roles/datastore.user --condition=None >/dev/null
-for s in desk-session-secret desk-password-hash desk-totp-secret desk-bot-key coinbase-key anthropic-key; do
+for s in desk-session-secret desk-password-hash desk-totp-secret desk-bot-key coinbase-key anthropic-key alpaca-key; do
   if secret_exists "$s"; then
     gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
   fi
 done
 # Lets the site save a key you upload in the Account tab. It can add a new key version, but not list or delete others.
-for s in coinbase-key anthropic-key; do
+for s in coinbase-key anthropic-key alpaca-key; do
   gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$SA" --role=roles/secretmanager.secretVersionAdder --condition=None >/dev/null
 done
 # Newer projects build source deploys with the default compute service account, which needs this role.
