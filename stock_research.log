@@ -1,0 +1,310 @@
+/usr/local/lib/python3.12/site-packages/pydantic/main.py:520: UserWarning: Pydantic serializer warnings:
+  PydanticSerializationUnexpectedValue(Expected `enum` - serialized value may not be as expected [field_name='by', input_value='volume', input_type=str])
+  return self.__pydantic_serializer__.to_python(
+STOCKS {"under $5": ["FFAI", "CABA", "BYSI", "NIO", "GNLN", "OPEN", "STLA", "ESYN", "FAMI", "MSAI", "ICU", "LAES"], "$5 to $50": ["SOXL", "SPDN", "TQQQ", "SOXS", "IREN", "WULF", "HBAN", "SOFI", "HL", "TSLL", "AAL", "BAC"], "over $50": ["NVDA", "ANT", "SPCX", "SNDK", "INTC", "ORCL", "SPY", "BMY", "NFLX", "AAPL", "XLF", "TSLA"]}
+  loaded 15Min 10/36
+  loaded 15Min 20/36
+  loaded 15Min 30/36
+  loaded 15Min 36/36
+  loaded 1Day 1/1
+SPY (the S&P 500) over these 180 days: -6.4%
+===== under $5 | 15-minute candles, DAY trades (sold by the close): 12 stocks (FFAI, CABA, BYSI, NIO, GNLN, OPEN, STLA, ESYN, FAMI, MSAI, ICU, LAES), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Breakout 24h high | no stop target 5% no time limit | limit | SPY>20d avg                           1.1%    1.3%   -5.2%  4/12   0.38   56%
+Trend EMA 50/200 | no stop no target no time limit | limit | SPY>20d avg                            0.9%   -0.4%   -5.2%  1/12   0.07   33%
+Trend EMA 50/200 | no stop no target no time limit | limit | no filter                              0.5%    4.9%   -5.2%  4/12   0.60   36%
+Trend EMA 50/200 | no stop target 2% no time limit | limit | SPY>20d avg                            0.4%   -0.3%   -5.2%  2/12   0.07   67%
+Trend EMA 50/200 | stop 4% no target no time limit | limit | SPY>20d avg                            0.3%   -1.0%   -5.2%  0/12   0.07    0%
+Trend EMA 50/200 | no stop target 5% no time limit | limit | SPY>20d avg                            0.0%   -0.4%   -5.2%  1/12   0.07   33%
+Trend EMA 50/200 | no stop target 2% no time limit | limit | no filter                              0.0%    5.7%   -5.2%  8/12   0.60   76%
+Breakout 24h high | no stop target 2% no time limit | limit | SPY>20d avg                          -0.2%   -0.3%   -5.2%  3/12   0.41   59%
+Trend EMA 50/200 | stop 4% no target no time limit | limit | no filter                             -0.2%    8.6%   -5.2%  3/12   0.60   24%
+Trend EMA 50/200 | no stop target 5% no time limit | limit | no filter                             -0.2%    4.9%   -5.2%  7/12   0.60   64%
+Breakout 24h high | no stop no target no time limit | limit | SPY>20d avg                          -0.3%    0.1%   -5.2%  3/12   0.29   42%
+Breakout 72h high | stop 4% no target no time limit | limit | SPY>20d avg                          -0.4%    0.7%   -5.2%  2/12   0.10   50%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 3 of 468
+   Breakout 24h high | no stop target 5% no time limit | limit | SPY>20d avg                        train    1.1%  test    1.3%  hold   -5.2%  up 4/12  0.38/day
+   Trend EMA 50/200 | no stop no target no time limit | limit | no filter                           train    0.5%  test    4.9%  hold   -5.2%  up 4/12  0.60/day
+   Trend EMA 50/200 | no stop target 2% no time limit | limit | no filter                           train    0.0%  test    5.7%  hold   -5.2%  up 8/12  0.60/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -7.08%   made money 20/234
+   fill=lmt   median  -4.43%   made money 24/234
+   filt=0     median -11.42%   made money 24/234
+   filt=20    median  -3.35%   made money 20/234
+   rule=brk        median  -0.85%   best  49.80%   made money 27/72
+   rule=dip        median -33.77%   best  -8.98%   made money 0/72
+   rule=ema        median  -3.86%   best   8.64%   made money 9/108
+   rule=mom        median -11.36%   best  14.10%   made money 8/72
+   rule=rsi        median  -4.41%   best  -0.27%   made money 0/144
+(7s)
+===== under $5 | 1-hour candles, DAY trades (sold by the close): 12 stocks (FFAI, CABA, BYSI, NIO, GNLN, OPEN, STLA, ESYN, FAMI, MSAI, ICU, LAES), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Breakout 72h high | no stop no target no time limit | market | SPY>20d avg                          2.5%    0.4%   -4.1%  1/12   0.09   25%
+Breakout 72h high | no stop no target no time limit | limit | SPY>20d avg                           2.2%    2.6%   -4.1%  2/12   0.09   50%
+Trend EMA 20/50 | no stop no target no time limit | limit | SPY>20d avg                             0.7%    0.4%   -4.1%  1/12   0.09   25%
+Breakout 24h high | no stop no target no time limit | limit | SPY>20d avg                           0.5%    0.9%   -4.1%  2/12   0.19   38%
+Trend EMA 50/200 | stop 4% target 5% no time limit | market | no filter                             0.4%   -2.2%   -4.1%  1/12   0.17   14%
+Trend EMA 50/200 | stop 4% target 5% no time limit | market | SPY>20d avg                           0.4%    0.0%   -4.1%  0/12   0.00    0%
+Trend EMA 50/200 | no stop target 5% no time limit | market | no filter                             0.4%   -2.6%   -4.1%  2/12   0.17   29%
+Trend EMA 50/200 | no stop target 5% no time limit | market | SPY>20d avg                           0.4%    0.0%   -4.1%  0/12   0.00    0%
+Trend EMA 50/200 | no stop target 2% no time limit | limit | no filter                              0.3%    1.4%   -4.1%  2/12   0.17   43%
+Trend EMA 50/200 | no stop target 2% no time limit | limit | SPY>20d avg                            0.3%    0.0%   -4.1%  0/12   0.00    0%
+Trend EMA 50/200 | stop 4% target 2% no time limit | market | no filter                             0.2%   -2.1%   -4.1%  1/12   0.17   14%
+Trend EMA 50/200 | stop 4% target 2% no time limit | market | SPY>20d avg                           0.2%    0.0%   -4.1%  0/12   0.00    0%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 0 of 468
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -3.34%   made money 37/225
+   fill=lmt   median  -2.09%   made money 66/225
+   filt=0     median  -5.16%   made money 46/234
+   filt=20    median  -1.45%   made money 57/216
+   rule=brk        median   0.23%   best  45.49%   made money 39/72
+   rule=dip        median -22.30%   best  -2.76%   made money 0/72
+   rule=ema        median  -1.53%   best   7.35%   made money 15/90
+   rule=mom        median  -7.65%   best  21.07%   made money 5/72
+   rule=rsi        median  -1.32%   best   2.23%   made money 44/144
+(2s)
+===== under $5 | 1-hour candles, SWING trades (may hold overnight): 12 stocks (FFAI, CABA, BYSI, NIO, GNLN, OPEN, STLA, ESYN, FAMI, MSAI, ICU, LAES), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Trend EMA 50/200 | no stop target 2% max 24h | limit | no filter                                    1.0%    1.1%   -4.1%  2/12   0.17   43%
+Trend EMA 50/200 | no stop target 2% max 24h | limit | SPY>20d avg                                  1.0%    0.0%   -4.1%  0/12   0.00    0%
+Trend EMA 50/200 | no stop target 2% no time limit | limit | no filter                              1.0%    1.1%   -4.1%  2/12   0.17   43%
+Trend EMA 50/200 | no stop target 2% no time limit | limit | SPY>20d avg                            1.0%    0.0%   -4.1%  0/12   0.00    0%
+Trend EMA 50/200 | no stop target 2% no time limit | market | no filter                             1.0%   -2.9%   -4.1%  3/12   0.17   43%
+Trend EMA 50/200 | no stop target 2% no time limit | market | SPY>20d avg                           1.0%    0.0%   -4.1%  0/12   0.00    0%
+Dip-buy RSI<20 sell>70 | stop 2% no target no time limit | market | no filter                       0.8%    7.4%   -4.1%  4/12   1.04   11%
+Trend EMA 50/200 | stop 2% target 2% max 24h | limit | no filter                                    0.7%   -1.7%   -4.1%  0/12   0.17    0%
+Trend EMA 50/200 | stop 2% target 2% max 24h | limit | SPY>20d avg                                  0.7%    0.0%   -4.1%  0/12   0.00    0%
+Trend EMA 50/200 | stop 2% target 2% no time limit | limit | no filter                              0.7%   -1.7%   -4.1%  0/12   0.17    0%
+Trend EMA 50/200 | stop 2% target 2% no time limit | limit | SPY>20d avg                            0.7%    0.0%   -4.1%  0/12   0.00    0%
+Dip-buy RSI<20 sell>70 | stop 2% no target max 24h | market | no filter                             0.7%    1.3%   -4.1%  5/12   1.04   11%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 2 of 1008
+   Dip-buy RSI<20 sell>70 | stop 2% no target no time limit | market | no filter                    train    0.8%  test    7.4%  hold   -4.1%  up 4/12  1.04/day
+   Dip-buy RSI<20 sell>70 | stop 2% no target max 24h | market | no filter                          train    0.7%  test    1.3%  hold   -4.1%  up 5/12  1.04/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -5.60%   made money 75/486
+   fill=lmt   median  -4.23%   made money 101/486
+   filt=0     median  -7.12%   made money 90/504
+   filt=20    median  -3.74%   made money 86/468
+   rule=brk        median   0.25%   best  18.12%   made money 75/144
+   rule=dip        median -22.86%   best   6.29%   made money 3/180
+   rule=ema        median  -2.12%   best  10.36%   made money 30/180
+   rule=mom        median  -7.75%   best  27.54%   made money 20/180
+   rule=rsi        median  -3.94%   best  13.75%   made money 48/288
+(4s)
+===== $5 to $50 | 15-minute candles, DAY trades (sold by the close): 12 stocks (SOXL, SPDN, TQQQ, SOXS, IREN, WULF, HBAN, SOFI, HL, TSLL, AAL, BAC), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Dip-buy RSI<20 sell>55 | no stop no target no time limit | market | no filter                       5.5%   -0.2%  -20.0%  4/12   1.21   53%
+Dip-buy RSI<20 sell>55 | stop 4% no target no time limit | market | no filter                       5.1%   -1.1%  -20.0%  4/12   1.43   43%
+Dip-buy RSI<20 sell>70 | no stop no target no time limit | market | no filter                       4.8%   -0.4%  -20.0%  5/12   1.21   53%
+Dip-buy RSI<20 sell>70 | stop 4% no target no time limit | market | no filter                       4.2%   -1.4%  -20.0%  4/12   1.43   43%
+Dip-buy RSI<30 sell>70 | no stop target 2% no time limit | limit | no filter                        4.1%  -10.3%  -20.0%  0/12   4.38   48%
+Dip-buy RSI<20 sell>55 | stop 2% no target no time limit | market | no filter                       4.0%   -0.6%  -20.0%  3/12   1.69   38%
+Dip-buy RSI<30 sell>55 | no stop target 2% no time limit | limit | no filter                        3.9%  -10.3%  -20.0%  1/12   4.38   48%
+Dip-buy RSI<20 sell>70 | no stop target 5% no time limit | market | no filter                       3.9%   -1.3%  -20.0%  4/12   1.21   55%
+Dip-buy RSI<20 sell>55 | no stop target 5% no time limit | market | no filter                       3.8%   -1.2%  -20.0%  4/12   1.21   55%
+Dip 8% off 24h high + green candle | stop 4% target 2% no time limit | limit | no filter            3.8%  -19.2%  -20.0%  0/12  12.52   51%
+Dip-buy RSI<20 sell>55 | no stop no target no time limit | limit | no filter                        3.7%    0.1%  -20.0%  4/12   1.21   53%
+Dip 8% off 24h high + green candle | stop 2% target 2% no time limit | limit | no filter            3.5%  -16.0%  -20.0%  1/12  16.90   41%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 38 of 468
+   Momentum +5% in 24h | stop 2% target 2% no time limit | limit | no filter                        train    2.3%  test    2.4%  hold  -20.0%  up 7/12  2.55/day
+   Momentum +5% in 24h | stop 2% target 2% no time limit | market | SPY>20d avg                     train    1.6%  test    1.8%  hold  -20.0%  up 4/12  0.83/day
+   Momentum +5% in 24h | stop 2% target 2% no time limit | market | no filter                       train    1.3%  test    4.5%  hold  -20.0%  up 7/12  2.60/day
+   Momentum +4% in 4h | stop 2% target 2% no time limit | market | SPY>20d avg                      train    1.7%  test    1.2%  hold  -20.0%  up 3/12  0.88/day
+   Dip-buy RSI<20 sell>55 | stop 4% no target no time limit | limit | no filter                     train    3.1%  test    0.9%  hold  -20.0%  up 5/12  1.43/day
+   Momentum +4% in 4h | stop 4% target 5% no time limit | market | SPY>20d avg                      train    0.9%  test    0.8%  hold  -20.0%  up 3/12  0.62/day
+   Momentum +5% in 24h | stop 4% target 2% no time limit | limit | no filter                        train    0.8%  test    3.4%  hold  -20.0%  up 8/12  2.48/day
+   Momentum +4% in 4h | stop 2% target 5% no time limit | market | SPY>20d avg                      train    1.5%  test    0.7%  hold  -20.0%  up 3/12  0.69/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -1.95%   made money 69/234
+   fill=lmt   median  -1.80%   made money 65/234
+   filt=0     median  -2.14%   made money 56/234
+   filt=20    median  -1.68%   made money 78/234
+   rule=brk        median   0.38%   best   2.76%   made money 48/72
+   rule=dip        median -10.85%   best  -4.43%   made money 0/72
+   rule=ema        median  -0.69%   best   1.02%   made money 41/108
+   rule=mom        median   0.04%   best   8.74%   made money 36/72
+   rule=rsi        median  -4.61%   best   0.94%   made money 9/144
+(8s)
+===== $5 to $50 | 1-hour candles, DAY trades (sold by the close): 12 stocks (SOXL, SPDN, TQQQ, SOXS, IREN, WULF, HBAN, SOFI, HL, TSLL, AAL, BAC), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Dip-buy RSI<30 sell>55 | no stop target 2% no time limit | limit | no filter                       10.9%   -6.6%  -20.2%  2/12   2.24   39%
+Dip-buy RSI<30 sell>70 | no stop target 2% no time limit | limit | no filter                       10.9%   -6.6%  -20.2%  2/12   2.24   39%
+Dip-buy RSI<30 sell>55 | no stop target 5% no time limit | limit | no filter                        7.5%   -9.2%  -20.2%  1/12   2.10   31%
+Dip-buy RSI<30 sell>70 | no stop target 5% no time limit | limit | no filter                        7.5%   -9.2%  -20.2%  1/12   2.10   31%
+Dip-buy RSI<30 sell>55 | no stop target 5% no time limit | market | no filter                       7.2%   -9.8%  -20.2%  0/12   2.10   32%
+Dip-buy RSI<30 sell>70 | no stop target 5% no time limit | market | no filter                       7.2%   -9.8%  -20.2%  0/12   2.10   32%
+Dip-buy RSI<30 sell>55 | no stop target 2% no time limit | market | no filter                       7.0%   -7.9%  -20.2%  2/12   2.31   44%
+Dip-buy RSI<30 sell>70 | no stop target 2% no time limit | market | no filter                       7.0%   -7.9%  -20.2%  2/12   2.31   44%
+Dip-buy RSI<30 sell>55 | stop 2% target 2% no time limit | limit | no filter                        5.7%   -4.2%  -20.2%  2/12   3.14   30%
+Dip-buy RSI<30 sell>70 | stop 2% target 2% no time limit | limit | no filter                        5.7%   -4.2%  -20.2%  2/12   3.14   30%
+Dip-buy RSI<30 sell>55 | no stop no target no time limit | limit | no filter                        5.0%   -8.7%  -20.2%  0/12   2.07   30%
+Dip-buy RSI<30 sell>70 | no stop no target no time limit | limit | no filter                        5.0%   -8.7%  -20.2%  0/12   2.07   30%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 15 of 468
+   Dip-buy RSI<20 sell>55 | stop 2% no target no time limit | limit | no filter                     train    1.3%  test    1.2%  hold  -20.2%  up 3/12  0.64/day
+   Dip-buy RSI<20 sell>55 | stop 4% target 2% no time limit | limit | no filter                     train    0.9%  test    1.6%  hold  -20.2%  up 4/12  0.57/day
+   Dip-buy RSI<20 sell>70 | stop 4% target 2% no time limit | limit | no filter                     train    0.9%  test    1.6%  hold  -20.2%  up 4/12  0.57/day
+   Dip-buy RSI<20 sell>70 | stop 2% no target no time limit | limit | no filter                     train    1.3%  test    0.9%  hold  -20.2%  up 3/12  0.64/day
+   Dip-buy RSI<20 sell>55 | stop 2% target 5% no time limit | limit | no filter                     train    1.1%  test    0.7%  hold  -20.2%  up 3/12  0.64/day
+   Dip-buy RSI<20 sell>70 | stop 2% target 5% no time limit | limit | no filter                     train    1.1%  test    0.7%  hold  -20.2%  up 3/12  0.64/day
+   Dip-buy RSI<20 sell>55 | no stop target 2% no time limit | limit | no filter                     train    1.3%  test    0.7%  hold  -20.2%  up 3/12  0.48/day
+   Dip-buy RSI<20 sell>70 | no stop target 2% no time limit | limit | no filter                     train    1.3%  test    0.7%  hold  -20.2%  up 3/12  0.48/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -0.97%   made money 69/234
+   fill=lmt   median  -1.07%   made money 66/234
+   filt=0     median  -2.00%   made money 52/234
+   filt=20    median  -0.04%   made money 83/234
+   rule=brk        median   0.69%   best   4.10%   made money 56/72
+   rule=dip        median  -8.04%   best  -2.06%   made money 0/72
+   rule=ema        median  -0.09%   best   1.58%   made money 41/108
+   rule=mom        median  -0.86%   best   4.23%   made money 22/72
+   rule=rsi        median  -2.11%   best   1.65%   made money 16/144
+(2s)
+===== $5 to $50 | 1-hour candles, SWING trades (may hold overnight): 12 stocks (SOXL, SPDN, TQQQ, SOXS, IREN, WULF, HBAN, SOFI, HL, TSLL, AAL, BAC), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Trend EMA 20/50 | no stop no target max 24h | market | no filter                                    8.1%   -6.4%  -20.2%  4/12   0.81   29%
+Dip-buy RSI<30 sell>70 | no stop target 5% max 24h | limit | no filter                              7.8%    8.5%  -20.2%  7/12   1.29   63%
+Dip-buy RSI<30 sell>55 | no stop target 5% max 24h | market | no filter                             7.8%   10.9%  -20.2%  7/12   1.36   68%
+Dip-buy RSI<30 sell>55 | no stop target 5% max 24h | limit | no filter                              7.7%    8.9%  -20.2%  7/12   1.29   65%
+Dip-buy RSI<30 sell>55 | no stop target 2% max 24h | limit | no filter                              7.4%   11.5%  -20.2%  7/12   1.60   81%
+Dip-buy RSI<30 sell>70 | no stop target 5% max 24h | market | no filter                             7.2%   10.7%  -20.2%  7/12   1.36   67%
+Dip-buy RSI<30 sell>70 | no stop target 2% max 24h | limit | no filter                              7.1%   11.5%  -20.2%  7/12   1.60   81%
+Dip-buy RSI<30 sell>55 | no stop target 2% max 24h | market | no filter                             6.9%   14.3%  -20.2%  7/12   1.81   83%
+Dip-buy RSI<30 sell>70 | no stop target 2% max 24h | market | no filter                             6.4%   14.4%  -20.2%  7/12   1.81   83%
+Dip-buy RSI<30 sell>55 | no stop target 2% no time limit | limit | no filter                        5.9%   12.2%  -20.2%  7/12   1.48   85%
+Dip-buy RSI<30 sell>55 | no stop no target max 24h | market | no filter                             5.5%    7.7%  -20.2%  6/12   1.21   53%
+Dip-buy RSI<30 sell>55 | no stop target 2% no time limit | market | no filter                       5.0%   15.5%  -20.2%  7/12   1.64   87%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 54 of 1008
+   Dip-buy RSI<30 sell>70 | no stop target 5% max 24h | limit | no filter                           train    7.8%  test    8.5%  hold  -20.2%  up 7/12  1.29/day
+   Dip-buy RSI<30 sell>55 | no stop target 5% max 24h | market | no filter                          train    7.8%  test   10.9%  hold  -20.2%  up 7/12  1.36/day
+   Dip-buy RSI<30 sell>55 | no stop target 5% max 24h | limit | no filter                           train    7.7%  test    8.9%  hold  -20.2%  up 7/12  1.29/day
+   Dip-buy RSI<30 sell>55 | no stop target 2% max 24h | limit | no filter                           train    7.4%  test   11.5%  hold  -20.2%  up 7/12  1.60/day
+   Dip-buy RSI<30 sell>70 | no stop target 5% max 24h | market | no filter                          train    7.2%  test   10.7%  hold  -20.2%  up 7/12  1.36/day
+   Dip-buy RSI<30 sell>70 | no stop target 2% max 24h | limit | no filter                           train    7.1%  test   11.5%  hold  -20.2%  up 7/12  1.60/day
+   Dip-buy RSI<30 sell>55 | no stop target 2% max 24h | market | no filter                          train    6.9%  test   14.3%  hold  -20.2%  up 7/12  1.81/day
+   Dip-buy RSI<30 sell>70 | no stop target 2% max 24h | market | no filter                          train    6.4%  test   14.4%  hold  -20.2%  up 7/12  1.81/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -2.31%   made money 176/504
+   fill=lmt   median  -2.41%   made money 124/504
+   filt=0     median  -4.72%   made money 141/504
+   filt=20    median  -1.93%   made money 159/504
+   rule=brk        median  -5.51%   best   0.27%   made money 2/144
+   rule=dip        median  -8.05%   best   6.64%   made money 12/180
+   rule=ema        median  -1.20%   best   2.24%   made money 48/216
+   rule=mom        median  -9.21%   best  -0.95%   made money 0/180
+   rule=rsi        median   2.42%   best  15.94%   made money 238/288
+(5s)
+===== over $50 | 15-minute candles, DAY trades (sold by the close): 12 stocks (NVDA, ANT, SPCX, SNDK, INTC, ORCL, SPY, BMY, NFLX, AAPL, XLF, TSLA), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Momentum +2% in 4h | no stop target 5% no time limit | limit | no filter                            5.0%   -6.5%  -16.8%  3/12   3.97   44%
+Dip 3% off 24h high + green candle | no stop target 5% no time limit | limit | no filter            4.0%  -14.3%  -16.8%  0/12   7.85   44%
+Momentum +2% in 4h | no stop target 5% no time limit | limit | SPY>20d avg                          3.9%   -0.6%  -16.8%  2/12   0.54   38%
+Dip 8% off 24h high + green candle | no stop target 5% no time limit | limit | no filter            3.5%   -8.3%  -16.8%  1/12   3.41   43%
+Momentum +2% in 4h | no stop target 5% no time limit | market | no filter                           3.5%   -6.5%  -16.8%  3/12   4.03   43%
+Dip-buy RSI<20 sell>55 | no stop no target no time limit | limit | no filter                        3.5%   -0.5%  -16.8%  3/12   1.15   47%
+Dip 3% off 24h high + green candle | stop 4% target 5% no time limit | limit | no filter            3.5%  -15.2%  -16.8%  0/12   9.18   42%
+Dip 8% off 24h high + green candle | stop 4% target 5% no time limit | limit | no filter            3.4%   -8.6%  -16.8%  1/12   4.21   43%
+Momentum +2% in 4h | stop 4% target 5% no time limit | limit | no filter                            3.3%   -4.7%  -16.8%  3/12   4.03   43%
+Momentum +2% in 4h | stop 4% target 5% no time limit | limit | SPY>20d avg                          3.2%   -0.6%  -16.8%  2/12   0.54   38%
+Dip-buy RSI<20 sell>55 | no stop target 5% no time limit | limit | no filter                        3.1%   -0.8%  -16.8%  3/12   1.15   47%
+Dip 8% off 24h high + green candle | no stop target 5% no time limit | market | no filter           3.0%   -8.6%  -16.8%  1/12   3.41   42%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 34 of 468
+   Momentum +5% in 24h | no stop target 2% no time limit | limit | no filter                        train    1.9%  test    2.5%  hold  -16.8%  up 7/12  1.36/day
+   Momentum +5% in 24h | stop 4% target 2% no time limit | limit | no filter                        train    1.5%  test    2.5%  hold  -16.8%  up 7/12  1.36/day
+   Momentum +5% in 24h | no stop target 5% no time limit | limit | no filter                        train    2.0%  test    1.3%  hold  -16.8%  up 6/12  1.13/day
+   Momentum +5% in 24h | stop 4% target 5% no time limit | limit | no filter                        train    1.6%  test    1.3%  hold  -16.8%  up 6/12  1.13/day
+   Momentum +5% in 24h | no stop target 2% no time limit | market | no filter                       train    1.1%  test    1.4%  hold  -16.8%  up 7/12  1.41/day
+   Momentum +5% in 24h | no stop target 5% no time limit | market | no filter                       train    1.3%  test    1.1%  hold  -16.8%  up 6/12  1.15/day
+   Momentum +5% in 24h | no stop target 2% no time limit | limit | SPY>20d avg                      train    1.0%  test    0.9%  hold  -16.8%  up 4/12  0.44/day
+   Momentum +5% in 24h | stop 4% target 5% no time limit | market | no filter                       train    0.8%  test    1.1%  hold  -16.8%  up 6/12  1.15/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -1.43%   made money 33/234
+   fill=lmt   median  -1.28%   made money 37/234
+   filt=0     median  -2.29%   made money 32/234
+   filt=20    median  -0.68%   made money 38/234
+   rule=brk        median  -0.67%   best   0.01%   made money 1/72
+   rule=dip        median  -6.63%   best  -1.65%   made money 0/72
+   rule=ema        median  -0.44%   best   0.92%   made money 36/108
+   rule=mom        median  -0.15%   best   2.52%   made money 33/72
+   rule=rsi        median  -2.46%   best  -0.19%   made money 0/144
+(8s)
+===== over $50 | 1-hour candles, DAY trades (sold by the close): 12 stocks (NVDA, ANT, SPCX, SNDK, INTC, ORCL, SPY, BMY, NFLX, AAPL, XLF, TSLA), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Dip-buy RSI<30 sell>70 | no stop target 5% no time limit | limit | no filter                        4.7%   -7.5%  -16.6%  1/12   2.26   32%
+Dip-buy RSI<30 sell>55 | no stop target 5% no time limit | limit | no filter                        4.7%   -7.5%  -16.6%  1/12   2.26   32%
+Dip-buy RSI<30 sell>70 | no stop target 2% no time limit | limit | no filter                        4.3%   -6.7%  -16.6%  1/12   2.33   35%
+Dip-buy RSI<30 sell>55 | no stop target 2% no time limit | limit | no filter                        4.3%   -6.7%  -16.6%  1/12   2.33   35%
+Dip-buy RSI<30 sell>70 | no stop no target no time limit | limit | no filter                        3.5%   -7.1%  -16.6%  1/12   2.26   31%
+Dip-buy RSI<30 sell>55 | no stop no target no time limit | limit | no filter                        3.5%   -7.1%  -16.6%  1/12   2.26   31%
+Dip-buy RSI<30 sell>55 | no stop target 5% no time limit | market | no filter                       3.4%   -6.6%  -16.6%  1/12   2.38   29%
+Dip-buy RSI<30 sell>70 | no stop target 5% no time limit | market | no filter                       3.4%   -6.6%  -16.6%  1/12   2.38   29%
+Dip-buy RSI<30 sell>70 | stop 4% target 2% no time limit | limit | no filter                        3.3%   -4.3%  -16.6%  3/12   2.62   34%
+Dip-buy RSI<30 sell>55 | stop 4% target 2% no time limit | limit | no filter                        3.3%   -4.3%  -16.6%  3/12   2.62   34%
+Dip-buy RSI<30 sell>55 | no stop target 2% no time limit | market | no filter                       3.2%   -5.9%  -16.6%  1/12   2.56   36%
+Dip-buy RSI<30 sell>70 | no stop target 2% no time limit | market | no filter                       3.2%   -5.9%  -16.6%  1/12   2.56   36%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 28 of 468
+   Momentum +5% in 24h | no stop target 2% no time limit | limit | no filter                        train    2.7%  test    0.8%  hold  -16.6%  up 6/12  1.18/day
+   Momentum +5% in 24h | no stop target 2% no time limit | limit | SPY>20d avg                      train    2.8%  test    0.7%  hold  -16.6%  up 5/12  0.33/day
+   Momentum +5% in 24h | stop 4% target 2% no time limit | limit | SPY>20d avg                      train    2.8%  test    0.7%  hold  -16.6%  up 5/12  0.33/day
+   Momentum +5% in 24h | stop 4% target 2% no time limit | limit | no filter                        train    2.7%  test    0.7%  hold  -16.6%  up 6/12  1.18/day
+   Momentum +5% in 24h | no stop target 2% no time limit | market | no filter                       train    1.6%  test    0.6%  hold  -16.6%  up 6/12  1.26/day
+   Momentum +5% in 24h | no stop target 5% no time limit | limit | no filter                        train    1.9%  test    0.5%  hold  -16.6%  up 4/12  1.08/day
+   Momentum +5% in 24h | no stop target 5% no time limit | market | no filter                       train    2.4%  test    0.5%  hold  -16.6%  up 5/12  1.08/day
+   Momentum +5% in 24h | no stop target 2% no time limit | market | SPY>20d avg                     train    1.5%  test    0.5%  hold  -16.6%  up 4/12  0.36/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -0.98%   made money 34/234
+   fill=lmt   median  -0.57%   made money 42/234
+   filt=0     median  -1.53%   made money 31/234
+   filt=20    median  -0.42%   made money 45/234
+   rule=brk        median  -0.40%   best   0.13%   made money 4/72
+   rule=dip        median  -2.53%   best   0.04%   made money 1/72
+   rule=ema        median  -0.07%   best   0.44%   made money 36/108
+   rule=mom        median  -0.07%   best   0.83%   made money 33/72
+   rule=rsi        median  -2.66%   best   0.16%   made money 2/144
+(2s)
+===== over $50 | 1-hour candles, SWING trades (may hold overnight): 12 stocks (NVDA, ANT, SPCX, SNDK, INTC, ORCL, SPY, BMY, NFLX, AAPL, XLF, TSLA), 2026-06-18 to 2026-12-14 =====
+rule (ranked by TRAIN result)                                                                      train    TEST    hold    up tr/day  win%
+Trend EMA 9/21 | no stop no target max 24h | limit | no filter                                      7.8%   -6.0%  -16.6%  3/12   1.69   33%
+Trend EMA 9/21 | stop 4% no target max 24h | limit | no filter                                      7.7%   -4.4%  -16.6%  3/12   1.69   33%
+Trend EMA 9/21 | no stop no target max 24h | market | no filter                                     7.2%   -5.9%  -16.6%  2/12   1.74   32%
+Trend EMA 9/21 | stop 4% no target max 24h | market | no filter                                     6.4%   -4.6%  -16.6%  2/12   1.74   32%
+Dip 3% off 24h high + green candle | no stop no target max 24h | market | no filter                 5.9%  -13.1%  -16.6%  4/12   2.33   37%
+Trend EMA 9/21 | stop 4% target 5% max 24h | limit | no filter                                      4.9%   -3.2%  -16.6%  4/12   1.69   36%
+Dip-buy RSI<30 sell>70 | no stop target 5% no time limit | limit | no filter                        4.7%   -5.5%  -16.6%  4/12   0.62   58%
+Dip-buy RSI<30 sell>70 | no stop target 5% no time limit | market | no filter                       4.6%   -5.6%  -16.6%  4/12   0.62   58%
+Trend EMA 9/21 | stop 4% target 5% no time limit | limit | no filter                                4.6%   -3.7%  -16.6%  5/12   1.69   30%
+Trend EMA 9/21 | no stop target 5% max 24h | limit | no filter                                      3.9%   -4.1%  -16.6%  4/12   1.69   38%
+Trend EMA 9/21 | stop 4% target 5% max 24h | market | no filter                                     3.8%   -3.4%  -16.6%  4/12   1.74   35%
+Trend EMA 20/50 | stop 4% no target max 24h | limit | no filter                                     3.7%   -5.7%  -16.6%  1/12   0.74   21%
+profitable on BOTH train and test (with at least ~1 test trade per coin): 32 of 1008
+   Dip-buy RSI<30 sell>70 | no stop target 2% max 24h | market | no filter                          train    2.2%  test    2.3%  hold  -16.6%  up 6/12  1.54/day
+   Dip-buy RSI<30 sell>55 | no stop target 2% max 24h | market | no filter                          train    2.1%  test    2.3%  hold  -16.6%  up 7/12  1.54/day
+   Dip-buy RSI<20 sell>70 | stop 2% target 2% no time limit | market | no filter                    train    1.4%  test    2.4%  hold  -16.6%  up 3/12  0.87/day
+   Dip-buy RSI<20 sell>55 | stop 2% target 2% no time limit | market | no filter                    train    1.2%  test    2.4%  hold  -16.6%  up 3/12  0.87/day
+   Dip-buy RSI<20 sell>70 | stop 2% target 2% max 24h | market | no filter                          train    1.2%  test    2.4%  hold  -16.6%  up 3/12  0.87/day
+   Dip-buy RSI<20 sell>55 | stop 2% target 2% max 24h | market | no filter                          train    1.2%  test    2.4%  hold  -16.6%  up 3/12  0.87/day
+   Dip-buy RSI<20 sell>70 | stop 2% target 2% no time limit | limit | no filter                     train    1.4%  test    1.1%  hold  -16.6%  up 3/12  0.85/day
+   Dip-buy RSI<20 sell>70 | stop 2% target 2% max 24h | limit | no filter                           train    1.2%  test    1.1%  hold  -16.6%  up 3/12  0.85/day
+effect of each choice (median TEST result over all settings with that choice; share of them that made money on test):
+   fill=mkt   median  -2.26%   made money 76/504
+   fill=lmt   median  -2.26%   made money 56/504
+   filt=0     median  -2.85%   made money 89/504
+   filt=20    median  -1.87%   made money 43/504
+   rule=brk        median  -2.95%   best  -0.23%   made money 0/144
+   rule=dip        median  -4.17%   best   5.40%   made money 14/180
+   rule=ema        median  -0.90%   best   0.46%   made money 27/216
+   rule=mom        median  -5.06%   best   1.07%   made money 13/180
+   rule=rsi        median  -1.08%   best   6.27%   made money 78/288
+(4s)
+SUMMARY (median TEST result over all settings; best setting that made money in BOTH periods):
+  under $5 | 15-minute candles, DAY trades (sold by the close): median -5.6%, profitable in both 3/468, best: Breakout 24h high | no stop target 5% no time limit | limit | SPY>20d avg (train +1.1%, test +1.3%, hold -5.2%)
+  under $5 | 1-hour candles, DAY trades (sold by the close): median -2.9%, profitable in both 0/468
+  under $5 | 1-hour candles, SWING trades (may hold overnight): median -4.7%, profitable in both 2/1008, best: Dip-buy RSI<20 sell>70 | stop 2% no target no time limit | market | no filter (train +0.8%, test +7.4%, hold -4.1%)
+  $5 to $50 | 15-minute candles, DAY trades (sold by the close): median -1.9%, profitable in both 38/468, best: Momentum +5% in 24h | stop 2% target 2% no time limit | limit | no filter (train +2.3%, test +2.4%, hold -20.0%)
+  $5 to $50 | 1-hour candles, DAY trades (sold by the close): median -1.0%, profitable in both 15/468, best: Dip-buy RSI<20 sell>55 | stop 2% no target no time limit | limit | no filter (train +1.3%, test +1.2%, hold -20.2%)
+  $5 to $50 | 1-hour candles, SWING trades (may hold overnight): median -2.3%, profitable in both 54/1008, best: Dip-buy RSI<30 sell>70 | no stop target 5% max 24h | limit | no filter (train +7.8%, test +8.5%, hold -20.2%)
+  over $50 | 15-minute candles, DAY trades (sold by the close): median -1.4%, profitable in both 34/468, best: Momentum +5% in 24h | no stop target 2% no time limit | limit | no filter (train +1.9%, test +2.5%, hold -16.8%)
+  over $50 | 1-hour candles, DAY trades (sold by the close): median -0.7%, profitable in both 28/468, best: Momentum +5% in 24h | no stop target 2% no time limit | limit | no filter (train +2.7%, test +0.8%, hold -16.6%)
+  over $50 | 1-hour candles, SWING trades (may hold overnight): median -2.3%, profitable in both 32/1008, best: Dip-buy RSI<30 sell>70 | no stop target 2% max 24h | market | no filter (train +2.2%, test +2.3%, hold -16.6%)
+EXIT 0
+Container called exit(0).
+
