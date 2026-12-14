@@ -52,6 +52,17 @@ a.big{display:flex;align-items:center;justify-content:center;text-decoration:non
 .dgrid{display:grid;gap:0 24px}@media(min-width:900px){.dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 button.hrow{width:100%;text-align:left;min-height:60px}button.hrow:active{background:var(--fill2)}
 .hrow .v .chg{min-width:64px;font-size:13px;padding:2px 6px;color:#fff}
+.sw{appearance:none;-webkit-appearance:none;width:51px;min-height:0;height:31px;flex:none;border-radius:16px;background:var(--fill);position:relative;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.sw:checked{background:var(--gpill)}.sw:checked::after{transform:translateX(20px)}
+.ck{appearance:none;-webkit-appearance:none;width:24px;min-height:0;height:24px;flex:none;border-radius:50%;border:1.5px solid var(--ink3);cursor:pointer;display:grid;place-items:center}
+.ck:checked{background:var(--blue);border-color:var(--blue)}.ck:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.lg{display:flex;gap:12px;padding:10px 16px;position:relative}.lg+.lg::before{content:"";position:absolute;top:0;left:56px;right:0;border-top:.5px solid var(--sep)}
+.lg i{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;color:#fff;background:var(--ink3)}
+.lg i.buy{background:var(--gpill)}.lg i.sell{background:var(--blue)}.lg i.error,.lg i.stop{background:var(--rpill)}.lg i.on{background:var(--gpill)}
+.lg div{flex:1;font-size:14px;line-height:1.35}.lg b{font-size:15px}.lg span{display:block;color:var(--ink2);font-size:12px;margin-top:2px}
+.bstate{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}.bstate::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink3)}
+.bstate.on::before{background:var(--gpill);box-shadow:0 0 0 4px light-dark(rgba(52,199,89,.18),rgba(48,209,88,.25))}
 .coin .nm span{white-space:nowrap}@media(min-width:1200px){.coin svg{width:52px}.coin .chg{min-width:66px}}
 .coin{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 16px;min-height:66px;position:relative}
 .coin+.coin::before{content:"";position:absolute;top:0;left:68px;right:0;border-top:.5px solid var(--sep)}
@@ -157,6 +168,7 @@ a.row{text-decoration:none;color:var(--blue)}
  <a href="#discover" data-v="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Discover</a>
  <a href="#portfolio" data-v="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Portfolio</a>
  <a href="#lab" data-v="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg>Lab</a>
+ <a href="#bot" data-v="bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3.5" r="1"/><path d="M9 13.5v1M15 13.5v1"/><path d="M2 13v3M22 13v3"/></svg>Auto</a>
  <a href="#account" data-v="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</a>
 </nav>
 <main class="app">
@@ -217,6 +229,7 @@ a.row{text-decoration:none;color:var(--blue)}
      <label class="row" data-s="rsi" hidden><span class="l">Sell above RSI</span><input id="rh" type="number" min="50" max="99" value="70" style="max-width:90px"></label>
      <label class="row" data-s="brk" hidden><span class="l">Lookback, candles</span><input id="bl" type="number" min="3" max="300" value="30" style="max-width:90px"></label>
      <label class="row"><span class="l">Stop-loss %</span><input id="bst" type="number" min="0" max="30" step="0.1" value="3" style="max-width:90px"></label>
+     <label class="row"><span class="l">Take-profit % <span class="mute" style="font-size:13px">(0 = off)</span></span><input id="btp" type="number" min="0" max="50" step="0.5" value="10" style="max-width:90px"></label>
     </div>
     <p class="gt">Costs</p>
     <div class="group">
@@ -228,7 +241,7 @@ a.row{text-decoration:none;color:var(--blue)}
      <label class="row"><span class="l">Coin</span><select id="bcoin" style="max-width:200px"></select></label>
      <label class="row"><span class="l">Candles</span><select id="bgran" style="max-width:220px"><option value="FIVE_MINUTE">5 min · last 14 days</option><option value="FIFTEEN_MINUTE">15 min · last 30 days</option><option value="ONE_HOUR" selected>1 hour · last 90 days</option></select></label>
     </div>
-    <div class="btns"><button class="big" id="runb">Run backtest</button><button class="big alt" id="manyb">Test on top 10 coins</button></div>
+    <div class="btns"><button class="big" id="runb">Run backtest</button><button class="big alt" id="manyb">Test on top 10 coins</button><button class="big alt" id="tobot">Use these settings in the Auto-trader</button></div>
    </div>
    <div class="detail">
     <h2 id="rtitle" style="font-size:17px">Pick a rule and press Run</h2>
@@ -236,6 +249,53 @@ a.row{text-decoration:none;color:var(--blue)}
     <div class="tiles" id="rfigs" style="margin-top:12px"></div>
     <div id="many" hidden><p class="gt" style="margin:18px 0 7px" id="mtitle"></p><div class="group" id="mlist" style="background:var(--fill2)"></div></div>
     <div class="verdict" id="verdict" hidden></div>
+   </div>
+  </div>
+ </section>
+ <section data-view="bot" hidden>
+  <div class="head"><div><h1>Auto-trader</h1><p class="sub">Trades one tested rule for you, around the clock, with a stop-loss on every buy.</p></div><span class="pill-badge" id="bmodeb">…</span></div>
+  <div class="two-col">
+   <div>
+    <div class="group">
+     <label class="row"><span class="l"><span class="bstate" id="bstate">Off</span><span class="mute" style="font-size:13px" id="bwhen"></span></span><input type="checkbox" class="sw" id="bon" aria-label="Auto-trader on or off"></label>
+    </div>
+    <p class="gf" id="bonnote"></p>
+    <p class="gt">Today</p>
+    <div class="group">
+     <div class="row"><span class="l">Auto-trades opened</span><span class="r" id="btr">—</span></div>
+     <div class="row"><span class="l">Profit or loss after fees</span><span class="r" id="bpl">—</span></div>
+     <div class="row"><span class="l">Open now</span><span class="r" id="bop">—</span></div>
+    </div>
+    <p class="gt">Rule</p>
+    <div class="group" id="bform">
+     <label class="row"><span class="l">Rule</span><select id="b_rule" style="max-width:220px"><option value="ema">Trend (EMA crossover)</option><option value="rsi">Dip-buy (RSI)</option><option value="brk">Breakout</option></select></label>
+     <label class="row" data-bs="ema"><span class="l">Fast EMA</span><input id="b_ef" type="number" min="2" max="200" style="max-width:90px"></label>
+     <label class="row" data-bs="ema"><span class="l">Slow EMA</span><input id="b_es" type="number" min="3" max="400" style="max-width:90px"></label>
+     <label class="row" data-bs="rsi"><span class="l">RSI period</span><input id="b_rp" type="number" min="2" max="100" style="max-width:90px"></label>
+     <label class="row" data-bs="rsi"><span class="l">Buy below RSI</span><input id="b_rl" type="number" min="1" max="50" style="max-width:90px"></label>
+     <label class="row" data-bs="rsi"><span class="l">Sell above RSI</span><input id="b_rh" type="number" min="50" max="99" style="max-width:90px"></label>
+     <label class="row" data-bs="brk"><span class="l">Lookback, candles</span><input id="b_bl" type="number" min="3" max="250" style="max-width:90px"></label>
+     <label class="row"><span class="l">Candles</span><select id="b_granularity" style="max-width:200px"><option value="FIFTEEN_MINUTE">15 minutes</option><option value="ONE_HOUR">1 hour</option></select></label>
+    </div>
+    <p class="gt">Money and limits</p>
+    <div class="group">
+     <label class="row"><span class="l">Amount per trade, $</span><input id="b_usd" type="number" min="1" step="1" style="max-width:90px"></label>
+     <label class="row"><span class="l">Stop-loss %</span><input id="b_stop_pct" type="number" min="0.5" max="20" step="0.5" style="max-width:90px"></label>
+     <label class="row"><span class="l">Take-profit %</span><input id="b_tp_pct" type="number" min="0.5" max="50" step="0.5" style="max-width:90px"></label>
+     <label class="row"><span class="l">Most trades per day</span><input id="b_max_trades" type="number" min="1" max="20" style="max-width:90px"></label>
+     <label class="row"><span class="l">Most open at once</span><input id="b_max_open" type="number" min="1" max="5" style="max-width:90px"></label>
+     <label class="row"><span class="l">Stop for the day after losing, $</span><input id="b_loss_limit" type="number" min="1" step="1" style="max-width:90px"></label>
+    </div>
+    <p class="gf" id="blimits"></p>
+    <p class="gt">Coins to trade <span id="bcount"></span></p>
+    <div class="group" id="bcoins"></div>
+    <div class="btns"><button class="big" id="bsave">Save settings</button></div>
+   </div>
+   <div>
+    <p class="gt">What the auto-trader did</p>
+    <div class="group" id="blog"><p class="empty">Nothing yet.</p></div>
+    <div class="btns"><button class="big alt" id="brun">Check now</button><button class="big alt" id="bclose" style="color:var(--red)">Sell all auto-trades now</button></div>
+    <p class="gf">It looks at each coin once per completed candle (every 15 minutes or every hour). It buys only on the rule’s signal, always with your stop-loss and take-profit, and sells when the rule says so. It never touches trades you made yourself.</p>
    </div>
   </div>
  </section>
@@ -389,11 +449,11 @@ document.addEventListener('click',async e=>{const sb=e.target.closest('.step but
  const pr=e.target.closest('[data-protect]');if(pr){try{await api('/api/protect',{product:pr.dataset.protect});toast('Protection placed on Coinbase.')}catch(err){toast(err.message,true)}refresh()}});
 $('#shx').addEventListener('click',closeSheet);$('#scrim').addEventListener('click',closeSheet);addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)closeSheet()});
 
-const VIEWS=['trade','discover','portfolio','lab','account'];const view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'trade';
+const VIEWS=['trade','discover','portfolio','lab','bot','account'];const view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'trade';
 function show(){const v=view();document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);if(S)render(true)}
 addEventListener('hashchange',show);
 const MODES={live:['Live','live','Live trading: orders use real money in your Coinbase account.'],paper:['Paper','','Paper trading: real Coinbase prices and fees, but no real orders are sent.'],demo:['Demo','demo','Demo: simulated exchange, not connected to Coinbase.']};
-function posCard(p){const pl=p.unrealized||0,d=pdg(p.entry||1);return`${p.warning?`<div class="alert">${esc(p.warning)}${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div>`:''}<div class="poscard"><div class="top"><span class="mute">Your ${esc(name(p.product))}${p.paper?' · paper':''}</span><b class="${cl(pl)}">${p.status==='pending'?'Confirming…':sgn(pl)}</b></div>
+function posCard(p){const pl=p.unrealized||0,d=pdg(p.entry||1);return`${p.warning?`<div class="alert">${esc(p.warning)}${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div>`:''}<div class="poscard"><div class="top"><span class="mute">Your ${esc(name(p.product))}${p.paper?' · paper':''}${p.bot?' · auto':''}</span><b class="${cl(pl)}">${p.status==='pending'?'Confirming…':sgn(pl)}</b></div>
  ${p.status==='pending'?'':`<div class="kv"><span>Amount</span><span>${nf(p.size,8)} ${esc(base(p.product))}</span></div><div class="kv"><span>Bought at</span><span>${nf(p.entry,d)}</span></div><div class="kv"><span>Stop · target</span><span><span class="dn">${nf(p.stop,d)}</span> · <span class="up">${nf(p.tp,d)}</span></span></div><div class="kv"><span>Protection</span><span>${p.paper?'Watched by this app':p.bracket_id?'Live on Coinbase':'<span class="dn">Not protected</span>'}</span></div>`}</div>`}
 function render(full){if(!S)return;const v=view(),m=MODES[S.mode],quote=(prod||'-USD').split('-')[1],cash=S.balances[quote]||0;
  const me=$('#mode');me.textContent=m[0];me.className='pill-badge '+m[1];
@@ -415,9 +475,10 @@ function render(full){if(!S)return;const v=view(),m=MODES[S.mode],quote=(prod||'
   $('#ppos').innerHTML=S.positions.length?S.positions.map(p=>`<div style="padding:4px 12px 12px">${posCard(p)}${p.status==='pending'?'':`<div class="cta"><button class="big r" data-sell="${esc(p.product)}">Sell ${esc(name(p.product))}</button></div>`}</div>`).join(''):'<p class="empty">No open positions.</p>';
   $('#pbal').innerHTML=H.length?H.map(h=>{const pid=h.cur+'-USD',isCash=h.cur==='USD'||h.cur==='USDC',c=h.change24!=null?h.change24/100:null,go=!isCash&&(coinBy[pid]||S.market[pid]),tag=go?'button':'div';
    return`<${tag} class="hrow"${go?` data-go="${esc(pid)}"`:''}>${isCash?'<span class="ic" style="background:#2775ca">$</span>':ich(pid)}<span class="m"><b>${esc(isCash?(h.cur==='USD'?'US Dollar':'USD Coin'):(h.name||name(pid)))}</b><span>${isCash?nf(h.amount,2):amt(h.amount)} ${esc(h.cur)}</span></span><span class="v"><b>${h.usd==null?'—':usd(h.usd)}</b>${c==null?'':`<span class="chg ${c>=0?'u':'d'}">${pct(c)}</span>`}</span></${tag}>`}).join(''):'<p class="empty">No balances yet. Add money on Coinbase to get started.</p>';
-  $('#phist').innerHTML=S.trades.length?S.trades.map(t=>`<div class="hrow">${ich(t.product)}<span class="m"><b>${esc(name(t.product))}${t.paper?' · paper':''}</b><span>${esc(t.reason)} · ${esc(t.closed)}</span></span><span class="v"><b class="${cl(t.pnl)}">${sgn(t.pnl)}</b><span>fees ${usd(t.fees)}</span></span></div>`).join(''):'<p class="empty">Closed trades appear here.</p>'}
+  $('#phist').innerHTML=S.trades.length?S.trades.map(t=>`<div class="hrow">${ich(t.product)}<span class="m"><b>${esc(name(t.product))}${t.paper?' · paper':''}${t.bot?' · auto':''}</b><span>${esc(t.reason)} · ${esc(t.closed)}</span></span><span class="v"><b class="${cl(t.pnl)}">${sgn(t.pnl)}</b><span>fees ${usd(t.fees)}</span></span></div>`).join(''):'<p class="empty">Closed trades appear here.</p>'}
  if(v==='discover'&&full)renderDiscover();
  if(v==='lab'&&full)labInit();
+ if(v==='bot'&&full&&!BV)loadBot();
  if(v==='account'){$('#amode').textContent=m[0];const t=S.fee_tier||{};$('#afee').textContent=nf(S.taker_fee*100,2)+'%'+(t.pricing_tier?' · '+t.pricing_tier:'');$('#atime').textContent=S.time;
   $('#amax').textContent=usd(S.limits.max_order_usd);$('#alim').textContent=usd(S.limits.daily_loss_limit_usd);const re=$('#areal');re.textContent=sgn(S.realized_today);re.className='r '+cl(S.realized_today);$('#outg').hidden=!AUTH;
   $('#keyw').hidden=!S.key_upload;if(!keyBusy&&!keyDone)$('#keyb').textContent=S.mode==='demo'?'Connect Coinbase API key…':'Replace Coinbase API key…'}}
@@ -446,12 +507,12 @@ function backtest(cs,o){const Cc=cs.map(c=>c.c),Hh=cs.map(c=>c.h),Ll=cs.map(c=>c
  let cash=1,qty=0,entry=0,cost=0,fees=0,peak=1,dd=0,wins=0,n=0;const eq=[],bh=[];
  const sell=x=>{x*=1-o.slip;const g=qty*x,f=g*o.fee;cash+=g-f;fees+=f;if(g-f>cost)wins++;n++;qty=0};
  for(let i=warm;i<N;i++){
-  if(qty){const sp=entry*(1-o.st);if(o.st&&Ll[i]<=sp)sell(Math.min(cs[i].o,sp));else if(ex(i))sell(Cc[i])}
+  if(qty){const sp=entry*(1-o.st),tp=entry*(1+o.tp);if(o.st&&Ll[i]<=sp)sell(Math.min(cs[i].o,sp));else if(o.tp&&Hh[i]>=tp)sell(Math.max(cs[i].o,tp));else if(ex(i))sell(Cc[i])}
   else if(ent(i)&&i<N-1){const x=Cc[i]*(1+o.slip);qty=cash/(x*(1+o.fee));fees+=qty*x*o.fee;cost=cash;cash=0;entry=x}
   const e=cash+qty*Cc[i];eq.push(e);bh.push(Cc[i]/Cc[warm]);if(e>peak)peak=e;dd=Math.max(dd,(peak-e)/peak)}
  if(qty)sell(Cc[N-1]);eq[eq.length-1]=cash;
  return{ret:cash-1,bh:Cc[N-1]/Cc[warm]-1,n,win:n?wins/n:0,dd,fees,eq,bhc:bh}}
-const opts=()=>({s:$('#strat').value,ef:clamp($('#ef').value,2,200,9)|0,es:clamp($('#es').value,3,400,21)|0,rp:clamp($('#rp').value,2,100,14)|0,rl:clamp($('#rl').value,1,50,30),rh:clamp($('#rh').value,50,99,70),bl:clamp($('#bl').value,3,300,30)|0,st:clamp($('#bst').value,0,30,3)/100,fee:clamp($('#bfee').value,0,2,.6)/100,slip:clamp($('#bslip').value,0,1,.05)/100});
+const opts=()=>({s:$('#strat').value,ef:clamp($('#ef').value,2,200,9)|0,es:clamp($('#es').value,3,400,21)|0,rp:clamp($('#rp').value,2,100,14)|0,rl:clamp($('#rl').value,1,50,30),rh:clamp($('#rh').value,50,99,70),bl:clamp($('#bl').value,3,300,30)|0,st:clamp($('#bst').value,0,30,3)/100,tp:clamp($('#btp').value,0,50,10)/100,fee:clamp($('#bfee').value,0,2,.6)/100,slip:clamp($('#bslip').value,0,1,.05)/100});
 let lastRes=null,labReady=false;const eqSvg=$('#eq'),HIST={};
 const labCoins=n=>TOPMODE?COINS.filter(c=>c.vol24>=MINVOL).slice(0,n).map(c=>c.id):S.products.slice(0,n);
 function labInit(){if(labReady||!S)return;const list=labCoins(40);if(!list.length)return;
@@ -491,6 +552,43 @@ async function runMany(){const o=opts(),g=$('#bgran').value,b=$('#manyb'),list=l
  :verdict('Loses money on most coins',`Average ${pct(avg)} across ${rs.length} coins after fees. Try other settings or longer candles. Don’t trade this rule with real money as it is.`)}
 $('#strat').addEventListener('change',()=>document.querySelectorAll('[data-s]').forEach(el=>el.hidden=el.dataset.s!==$('#strat').value));
 $('#runb').addEventListener('click',runOne);$('#manyb').addEventListener('click',runMany);
+
+// ---------- auto-trader
+let BV=null,bDirty=false,bBusy=false;
+const BF=['rule','ef','es','rp','rl','rh','bl','granularity','usd','stop_pct','tp_pct','max_trades','max_open','loss_limit'];
+const ACT={buy:'B',sell:'S',hold:'H',wait:'·',skip:'–',error:'!',stop:'■',on:'✓',off:'○',paused:'Ⅱ'};
+const bToggleRows=()=>document.querySelectorAll('[data-bs]').forEach(el=>el.hidden=el.dataset.bs!==$('#b_rule').value);
+function bFill(c){for(const k of BF)$('#b_'+k).value=c[k];bToggleRows();
+ const list=[...new Set([...(TOPMODE?COINS.filter(x=>x.vol24>=MINVOL).slice(0,10).map(x=>x.id):S?S.products:[]),...c.coins])];
+ $('#bcoins').innerHTML=list.map(p=>`<label class="row">${ich(p)}<span class="l">${esc(name(p))} <span class="mute">${esc(base(p))}</span></span><input type="checkbox" class="ck" value="${esc(p)}" ${c.coins.includes(p)?'checked':''}></label>`).join('')||'<p class="empty">Loading coins…</p>';bCount()}
+const bCount=()=>{$('#bcount').textContent='· '+document.querySelectorAll('#bcoins .ck:checked').length+' of up to 10 picked'};
+function bForm(){const o={};for(const k of BF)o[k]=['rule','granularity'].includes(k)?$('#b_'+k).value:parseFloat($('#b_'+k).value);o.coins=[...document.querySelectorAll('#bcoins .ck:checked')].map(x=>x.value);return o}
+function renderBot(){const b=BV;if(!b)return;const c=b.config,on=c.enabled;
+ const mb=$('#bmodeb');mb.textContent=b.mode==='live'?'Real money':b.mode==='paused'?'Paused':'Paper';mb.className='pill-badge '+(b.mode==='live'?'live':'');
+ $('#bon').checked=on;const st=$('#bstate');st.textContent=on?(b.mode==='paused'?'On, but paused':'On'):'Off';st.className='bstate'+(on&&b.mode!=='paused'?' on':'');
+ $('#bwhen').textContent=b.last_run?' · last check '+b.last_run.slice(11,16):'';
+ $('#bonnote').textContent=!b.scheduled?'The 5-minute schedule isn’t set up on this server, so the auto-trader only runs when you press Check now.':
+  b.mode==='paper'?'Paper trading: real prices, fake money. Let it run for 2–4 weeks and see whether it makes money before using real money.':
+  b.mode==='paused'?'Your site trades real money, but the auto-trader is only allowed to paper trade, so it is paused. Ask to enable real money for the auto-trader, or switch the site back to paper.':
+  'Real money: every auto-trade places real orders on Coinbase.';
+ $('#btr').textContent=b.today_trades+' of '+c.max_trades;const pl=$('#bpl');pl.textContent=sgn(b.today_pnl);pl.className='r '+cl(b.today_pnl);
+ $('#bop').textContent=b.open.length?b.open.map(p=>base(p.product)).join(', '):'None';
+ $('#blimits').textContent=`Server limits: at most ${usd(b.max_order_usd)} per trade and ${usd(b.daily_loss_limit_usd)} lost per day across the whole site.`;
+ if(!bDirty)bFill(c);
+ $('#blog').innerHTML=b.log.length?b.log.map(l=>`<div class="lg"><i class="${esc(l.action)}" title="${esc(l.action)}">${ACT[l.action]||'·'}</i><div><b>${l.coin?esc(name(l.coin))+' · ':''}${esc({buy:'Bought',sell:'Sold',hold:'Holding',wait:'No signal',skip:'Signal skipped',error:'Problem',stop:'Stopped for today',on:'Switched on',off:'Switched off',paused:'Paused'}[l.action]||l.action)}</b><br>${esc(l.msg)}<span>${esc(l.t)}</span></div></div>`).join(''):'<p class="empty">Nothing yet. Switch it on and it will log every decision here.</p>';
+ $('#brun').disabled=!on||bBusy;$('#bclose').hidden=!b.open.length}
+async function loadBot(){try{BV=await api('/api/bot');renderBot()}catch(e){}}
+async function bPost(path,body,msg){if(bBusy)return;bBusy=true;renderBot();try{BV=await api(path,body);if(path==='/api/bot')bDirty=false;renderBot();if(msg)toast(typeof msg==='function'?msg(BV):msg);refresh()}catch(e){toast(e.message,true);loadBot()}bBusy=false;renderBot()}
+$('#bon').addEventListener('change',e=>{const on=e.target.checked;bPost('/api/bot',{...(bDirty?bForm():{}),enabled:on},on?'Auto-trader is on.':'Auto-trader is off.')});
+$('#bsave').addEventListener('click',()=>{const f=bForm();if(!f.coins.length){toast('Pick at least one coin.',true);return}bPost('/api/bot',f,'Settings saved.')});
+$('#brun').addEventListener('click',()=>bPost('/api/bot/run',{},b=>b.log.length?'Checked. See the log.':'Checked.'));
+$('#bclose').addEventListener('click',()=>{if(confirm('Sell every open auto-trade at market now?'))bPost('/api/bot/closeall',{},b=>b.result.join(' · '))});
+document.addEventListener('input',e=>{if(e.target.closest('[data-view=bot] .group')&&e.target.id!=='bon'){bDirty=true;if(e.target.id==='b_rule')bToggleRows();if(e.target.classList.contains('ck'))bCount()}});
+document.addEventListener('change',e=>{if(e.target.id==='b_rule'){bDirty=true;bToggleRows()}});
+$('#tobot').addEventListener('click',async()=>{const o=opts(),g=$('#bgran').value;if(!BV)await loadBot();if(!BV)return;
+ const c={...BV.config,rule:o.s,ef:o.ef,es:o.es,rp:o.rp,rl:o.rl,rh:o.rh,bl:o.bl,granularity:g==='FIVE_MINUTE'?'FIFTEEN_MINUTE':g,stop_pct:o.st*100||BV.config.stop_pct,tp_pct:o.tp*100||BV.config.tp_pct};
+ bFill(c);bDirty=true;location.hash='#bot';toast(g==='FIVE_MINUTE'?'Copied. The auto-trader uses 15-minute candles at the shortest. Press Save settings.':'Copied. Check the coins, then press Save settings.')});
+setInterval(()=>{if(!document.hidden&&view()==='bot')loadBot()},15000);
 wide.addEventListener('change',()=>{closeSheet();render(true)});
 $('#q').addEventListener('input',()=>render());
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#coins .coin');if(b)b.click()}});

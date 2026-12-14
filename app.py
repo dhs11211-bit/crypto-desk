@@ -57,6 +57,7 @@ STABLES = {"USDT", "USDC", "DAI", "PYUSD", "EURC", "GUSD", "USDS", "FDUSD", "TUS
 PORT = int(os.getenv("PORT", "8787"))
 STATE_FILE = HERE / ("state-demo.json" if DEMO else "state.json")
 TRADES_CSV = HERE / ("trades-demo.csv" if DEMO else "trades.csv")
+BOT_FILE = HERE / ("bot-demo.json" if DEMO else "bot.json")
 TOKEN = secrets.token_urlsafe(24)  # required on every POST, so other websites can't place orders
 LOCK = threading.RLock()
 AUTH = env_bool("AUTH")              # login required (always on in the cloud)
@@ -234,7 +235,7 @@ client = make_client()
 
 # ---------------------------------------------------------------- storage
 
-TRADE_FIELDS = ["opened", "closed", "product", "size", "entry", "exit", "cost", "proceeds", "fees", "pnl", "reason", "paper"]
+TRADE_FIELDS = ["opened", "closed", "product", "size", "entry", "exit", "cost", "proceeds", "fees", "pnl", "reason", "paper", "bot"]
 
 
 class FileStore:
@@ -255,10 +256,21 @@ class FileStore:
     def add_trade(self, t):
         new = not TRADES_CSV.exists()
         with TRADES_CSV.open("a", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=TRADE_FIELDS)
+            w = csv.DictWriter(fh, fieldnames=TRADE_FIELDS, extrasaction="ignore")
             if new:
                 w.writeheader()
             w.writerow(t)
+
+    def load_bot(self):
+        try:
+            return json.loads(BOT_FILE.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def save_bot(self, bot):
+        tmp = BOT_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(bot, indent=2))
+        tmp.replace(BOT_FILE)
 
     def all_trades(self):
         if not TRADES_CSV.exists():
@@ -295,6 +307,13 @@ class FirestoreStore:
     def add_trade(self, t):
         self._trades().document().set(t)
 
+    def load_bot(self):
+        doc = self.db.collection("desk").document(self.pre + "bot").get()
+        return json.loads(doc.to_dict()["json"]) if doc.exists else {}
+
+    def save_bot(self, bot):
+        self.db.collection("desk").document(self.pre + "bot").set({"json": json.dumps(bot), "updated": now_str()})
+
     def all_trades(self):
         return [x.to_dict() for x in self._trades().order_by("closed", direction="ASCENDING").stream()]
 
@@ -312,7 +331,7 @@ def record_trade(pos, exit_price, proceeds, exit_fees, reason):
     pnl = proceeds - pos["cost"]
     t = {"opened": pos["opened"], "closed": now_str(), "product": pos["product"], "size": pos["size"], "entry": pos["entry"],
          "exit": exit_price, "cost": round(pos["cost"], 2), "proceeds": round(proceeds, 2), "fees": round(pos["fees"] + exit_fees, 2),
-         "pnl": round(pnl, 2), "reason": reason, "paper": pos["paper"]}
+         "pnl": round(pnl, 2), "reason": reason, "paper": pos["paper"], "bot": bool(pos.get("bot"))}
     STATE["trades"].insert(0, t)
     del STATE["trades"][500:]
     STATE["positions"].pop(pos["product"], None)
@@ -601,7 +620,7 @@ def check_code(code):
     return False
 
 
-PUBLIC_PATHS = ("/login", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png")
+PUBLIC_PATHS = ("/login", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png", "/bot/tick")  # /bot/tick checks its own key
 
 LOGIN_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sign in · Daytrade</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Daytrade">
@@ -632,6 +651,8 @@ if AUTH:
 
 @app.before_request
 def guard():
+    if request.path == "/bot/tick":  # the scheduler: checked against BOT_KEY in the route itself
+        return None
     if AUTH:
         if request.path in PUBLIC_PATHS:
             return None
@@ -909,33 +930,41 @@ def preview():
                        breakeven=round(usd / (size * (1 - taker_fee())), 2), live=LIVE, warnings=(r.get("warning") or []) + thin_warning(pid))
 
 
+def open_position(pid, usd, stop_pct, tp_pct, bot=False):
+    """Buy at market, then protect with a stop-loss and take-profit. Returns (position, None) or (None, error). Hold LOCK."""
+    paper = not LIVE
+    err = check_buy(pid, usd, stop_pct, tp_pct, paper)
+    if err:
+        return None, err
+    pos = {"product": pid, "paper": paper, "opened": now_str(), "stop_pct": stop_pct, "tp_pct": tp_pct, "bot": bot}
+    if paper:
+        ask = quotes(pid)[pid]["ask"]
+        fee = usd * taker_fee()
+        pos.update(size=(usd - fee) / ask, entry=ask, cost=usd, fees=fee, status="open", stop=ask * (1 - stop_pct), tp=ask * (1 + tp_pct))
+        STATE["positions"][pid] = pos
+        save_state()
+        return pos, None
+    if usd > balances().get(pid.split("-")[1], 0):
+        return None, "Not enough cash in your Coinbase account for this order."
+    r = d(client.market_order_buy(client_order_id=str(uuid.uuid4()), product_id=pid, quote_size=round_to(usd, product(pid)["quote_increment"])))
+    if not r.get("success"):
+        return None, order_error(r)
+    pos.update(buy_id=r["success_response"]["order_id"], status="pending", size=0, entry=0, cost=usd, fees=0, stop=0, tp=0)
+    STATE["positions"][pid] = pos
+    save_state()
+    wait_order(pos["buy_id"])
+    finalize_buy(pos)
+    return STATE["positions"].get(pid), None
+
+
 @app.post("/api/buy")
 def buy():
     pid, usd, stop_pct, tp_pct = read_order_args()
     with LOCK:
-        paper = not LIVE
-        err = check_buy(pid, usd, stop_pct, tp_pct, paper)
+        pos, err = open_position(pid, usd, stop_pct, tp_pct)
         if err:
             return jsonify(error=err), 400
-        pos = {"product": pid, "paper": paper, "opened": now_str(), "stop_pct": stop_pct, "tp_pct": tp_pct}
-        if paper:
-            ask = quotes(pid)[pid]["ask"]
-            fee = usd * taker_fee()
-            pos.update(size=(usd - fee) / ask, entry=ask, cost=usd, fees=fee, status="open", stop=ask * (1 - stop_pct), tp=ask * (1 + tp_pct))
-            STATE["positions"][pid] = pos
-            save_state()
-            return jsonify(ok=True, position=pos)
-        if usd > balances().get(pid.split("-")[1], 0):
-            return jsonify(error="Not enough cash in your Coinbase account for this order."), 400
-        r = d(client.market_order_buy(client_order_id=str(uuid.uuid4()), product_id=pid, quote_size=round_to(usd, product(pid)["quote_increment"])))
-        if not r.get("success"):
-            return jsonify(error=order_error(r)), 400
-        pos.update(buy_id=r["success_response"]["order_id"], status="pending", size=0, entry=0, cost=usd, fees=0, stop=0, tp=0)
-        STATE["positions"][pid] = pos
-        save_state()
-        wait_order(pos["buy_id"])
-        finalize_buy(pos)
-        return jsonify(ok=True, position=STATE["positions"].get(pid))
+        return jsonify(ok=True, position=pos)
 
 
 @app.post("/api/protect")
@@ -950,48 +979,290 @@ def protect_again():
         return jsonify(ok=not pos.get("warning"), error=pos.get("warning"))
 
 
+def close_position(pid, reason="Manual"):
+    """Sell a position at market (cancelling its Coinbase stop first). Returns (result, None) or (None, (error, http code)). Hold LOCK."""
+    pos = STATE["positions"].get(pid)
+    if not pos:
+        return None, ("No open position in that coin.", 400)
+    if pos.get("status") == "pending":
+        return None, ("The buy hasn't confirmed yet. Try again in a few seconds.", 400)
+    if pos["paper"]:
+        bid = quotes(pid)[pid]["bid"]
+        value = pos["size"] * bid
+        fee = value * taker_fee()
+        return {"ok": True, "trade": record_trade(pos, bid, value - fee, fee, reason)}, None
+    if pos.get("bracket_id"):
+        o = get_order(pos["bracket_id"])
+        if o.get("status") == "FILLED":
+            sync_positions(quotes())
+            return {"ok": True, "note": "Your stop or target had already filled."}, None
+        client.cancel_orders(order_ids=[pos["bracket_id"]])
+        o = wait_order(pos["bracket_id"], 5)
+        if o.get("status") == "FILLED":
+            sync_positions(quotes())
+            return {"ok": True, "note": "Your stop or target filled just before the cancel."}, None
+        if o.get("status") != "CANCELLED":
+            return None, ("Couldn't cancel the stop-loss order on Coinbase, so nothing was sold. Try again.", 502)
+        pos["bracket_id"] = None
+        save_state()
+    p = product(pid)
+    held = balances().get(pid.split("-")[0], 0)
+    size = floor_to(min(pos["size"], held), p["base_increment"])
+    if f(size) <= 0:
+        return None, ("No coins available to sell. Check your Coinbase account.", 400)
+    r = d(client.market_order_sell(client_order_id=str(uuid.uuid4()), product_id=pid, base_size=size))
+    if not r.get("success"):
+        pos["warning"] = "Sell failed: " + order_error(r) + ". The position is unprotected. Press Protect or sell on Coinbase."
+        save_state()
+        return None, (pos["warning"], 400)
+    o = wait_order(r["success_response"]["order_id"])
+    fees = f(o.get("total_fees"))
+    return {"ok": True, "trade": record_trade(pos, f(o.get("average_filled_price")), f(o.get("filled_value")) - fees, fees, reason)}, None
+
+
 @app.post("/api/close")
 def close():
     pid = (request.get_json(force=True) or {}).get("product")
     with LOCK:
-        pos = STATE["positions"].get(pid)
-        if not pos:
-            return jsonify(error="No open position in that coin."), 400
-        if pos.get("status") == "pending":
-            return jsonify(error="The buy hasn't confirmed yet. Try again in a few seconds."), 400
-        if pos["paper"]:
-            bid = quotes(pid)[pid]["bid"]
-            value = pos["size"] * bid
-            fee = value * taker_fee()
-            return jsonify(ok=True, trade=record_trade(pos, bid, value - fee, fee, "Manual"))
-        if pos.get("bracket_id"):
-            o = get_order(pos["bracket_id"])
-            if o.get("status") == "FILLED":
-                sync_positions(quotes())
-                return jsonify(ok=True, note="Your stop or target had already filled.")
-            client.cancel_orders(order_ids=[pos["bracket_id"]])
-            o = wait_order(pos["bracket_id"], 5)
-            if o.get("status") == "FILLED":
-                sync_positions(quotes())
-                return jsonify(ok=True, note="Your stop or target filled just before the cancel.")
-            if o.get("status") != "CANCELLED":
-                return jsonify(error="Couldn't cancel the stop-loss order on Coinbase, so nothing was sold. Try again."), 502
-            pos["bracket_id"] = None
-            save_state()
-        p = product(pid)
-        held = balances().get(pid.split("-")[0], 0)
-        size = floor_to(min(pos["size"], held), p["base_increment"])
-        if f(size) <= 0:
-            return jsonify(error="No coins available to sell. Check your Coinbase account."), 400
-        r = d(client.market_order_sell(client_order_id=str(uuid.uuid4()), product_id=pid, base_size=size))
-        if not r.get("success"):
-            pos["warning"] = "Sell failed: " + order_error(r) + ". The position is unprotected. Press Protect or sell on Coinbase."
-            save_state()
-            return jsonify(error=pos["warning"]), 400
-        o = wait_order(r["success_response"]["order_id"])
-        fees = f(o.get("total_fees"))
-        t = record_trade(pos, f(o.get("average_filled_price")), f(o.get("filled_value")) - fees, fees, "Manual")
-        return jsonify(ok=True, trade=t)
+        res, err = close_position(pid)
+        if err:
+            return jsonify(error=err[0]), err[1]
+        return jsonify(res)
+
+
+# ---------------------------------------------------------------- auto-trader
+# A Cloud Scheduler job POSTs /bot/tick every few minutes. Each completed candle is looked at once per coin, with the same
+# rules as the Lab: buy on the rule's entry signal (with a stop-loss and take-profit), sell on its exit signal.
+
+BOT_LIVE = env_bool("BOT_LIVE")      # the bot only uses real money if this AND LIVE_TRADING are on
+BOT_KEY = os.getenv("BOT_KEY", "")   # shared secret the scheduler sends in X-Bot-Key
+BOT_GRANS = {"FIFTEEN_MINUTE": 900, "ONE_HOUR": 3600}
+BOT_DEFAULTS = {"enabled": False, "rule": "ema", "ef": 9, "es": 21, "rp": 14, "rl": 30, "rh": 70, "bl": 30, "granularity": "ONE_HOUR",
+                "coins": ["BTC-USD", "ETH-USD", "SOL-USD"], "usd": 20, "stop_pct": 3, "tp_pct": 10, "max_trades": 3, "max_open": 1,
+                "loss_limit": 10}
+BOT = {"config": dict(BOT_DEFAULTS), "seen": {}, "log": [], "last_run": "", "stopped_day": ""}
+BOT.update({k: v for k, v in store.load_bot().items() if k in BOT})
+BOT["config"] = {**BOT_DEFAULTS, **BOT["config"]}
+
+
+def bot_clean(c):
+    """Clamp settings to safe ranges, whatever the browser sent."""
+    out = dict(BOT["config"])
+    num = lambda k, lo, hi, cast=float: cast(min(hi, max(lo, f(c.get(k, out[k]), out[k]))))
+    out.update(rule=c.get("rule") if c.get("rule") in ("ema", "rsi", "brk") else out["rule"],
+               granularity=c.get("granularity") if c.get("granularity") in BOT_GRANS else out["granularity"],
+               ef=num("ef", 2, 200, int), es=num("es", 3, 400, int), rp=num("rp", 2, 100, int), rl=num("rl", 1, 50), rh=num("rh", 50, 99),
+               bl=num("bl", 3, 250, int), usd=round(num("usd", 1, MAX_ORDER_USD), 2), stop_pct=num("stop_pct", 0.5, 20), tp_pct=num("tp_pct", 0.5, 50),
+               max_trades=num("max_trades", 1, 20, int), max_open=num("max_open", 1, 5, int), loss_limit=round(num("loss_limit", 1, DAILY_LOSS_LIMIT_USD), 2))
+    if out["ef"] >= out["es"]:
+        out["ef"] = max(2, out["es"] - 1)
+    if isinstance(c.get("coins"), list):
+        ok = set(tradable())
+        out["coins"] = [p for p in dict.fromkeys(c["coins"]) if p in ok][:10]
+    if "enabled" in c:
+        out["enabled"] = bool(c["enabled"])
+    return out
+
+
+def save_bot():
+    store.save_bot(BOT)
+
+
+def bot_log(coin, action, msg):
+    BOT["log"].insert(0, {"t": now_str(), "coin": coin, "action": action, "msg": msg})
+    del BOT["log"][150:]
+
+
+def ema_py(a, n):
+    k, out, e = 2 / (n + 1), [], a[0]
+    for v in a:
+        e = v * k + e * (1 - k)
+        out.append(e)
+    return out
+
+
+def rsi_py(a, n):
+    out, g, l = [50.0] * len(a), 0.0, 0.0
+    for i in range(1, len(a)):
+        dlt = a[i] - a[i - 1]
+        up, dn = max(dlt, 0), max(-dlt, 0)
+        if i <= n:
+            g += up / n
+            l += dn / n
+        else:
+            g = (g * (n - 1) + up) / n
+            l = (l * (n - 1) + dn) / n
+        if i >= n:
+            out[i] = 100.0 if l == 0 else 100 - 100 / (1 + g / l)
+    return out
+
+
+def closed_candles(pid, gran):
+    sec, end = BOT_GRANS[gran], int(time.time())
+    raw = d(client.get_public_candles(product_id=pid, start=str(end - 300 * sec), end=str(end), granularity=gran)).get("candles", [])
+    cs = sorted(({"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"])} for c in raw), key=lambda c: c["t"])
+    return [c for c in cs if c["t"] + sec <= end]  # drop the candle that is still forming
+
+
+def bot_signals(cs, c):
+    """(buy?, sell?, why) on the last completed candle, exactly as the Lab's backtest decides."""
+    close = [x["c"] for x in cs]
+    warm = {"ema": c["es"], "rsi": c["rp"] + 1, "brk": c["bl"] + 1}[c["rule"]]
+    if len(close) < warm + 2:
+        return False, False, "Not enough price history yet."
+    px = close[-1]
+    if c["rule"] == "ema":
+        a, b = ema_py(close, c["ef"]), ema_py(close, c["es"])
+        return a[-1] > b[-1] and a[-2] <= b[-2], a[-1] < b[-1], f"Price {px:,.6g}; fast EMA {'above' if a[-1] > b[-1] else 'below'} slow EMA"
+    if c["rule"] == "rsi":
+        r = rsi_py(close, c["rp"])[-1]
+        return r < c["rl"], r > c["rh"], f"Price {px:,.6g}; RSI {r:.0f} (buy below {c['rl']:g}, sell above {c['rh']:g})"
+    n, m = c["bl"], max(2, c["bl"] // 2)
+    hi, lo = max(x["h"] for x in cs[-1 - n:-1]), min(x["l"] for x in cs[-1 - m:-1])
+    return px > hi, px < lo, f"Price {px:,.6g}; breakout level {hi:,.6g}, exit below {lo:,.6g}"
+
+
+def bot_today():
+    paper, day = not LIVE, today()
+    trades = [t for t in STATE["trades"] if t.get("bot") and t["paper"] == paper]
+    opened = sum(1 for t in trades if str(t["opened"]).startswith(day)) + \
+        sum(1 for p in STATE["positions"].values() if p.get("bot") and str(p["opened"]).startswith(day))
+    pnl = sum(t["pnl"] for t in trades if str(t["closed"]).startswith(day))
+    return opened, round(pnl, 2)
+
+
+def bot_tick(source="schedule"):
+    c = BOT["config"]
+    BOT["last_run"] = now_str()
+    if not c["enabled"]:
+        return "off"
+    if LIVE and not BOT_LIVE:
+        if BOT["stopped_day"] != today() + "live":
+            BOT["stopped_day"] = today() + "live"
+            bot_log("", "paused", "The site is set to real money, but the auto-trader is only allowed to paper trade. Nothing was done.")
+        return "paused"
+    sync_positions(quotes())  # stops and targets that filled since the last check
+    gran = c["granularity"]
+    for pid, pos in list(STATE["positions"].items()):  # exits for the bot's own positions
+        if not pos.get("bot") or pos.get("status") != "open":
+            continue
+        try:
+            cs = closed_candles(pid, gran)
+            if not cs or BOT["seen"].get(pid) == cs[-1]["t"]:
+                continue
+            BOT["seen"][pid] = cs[-1]["t"]
+            _, sell, why = bot_signals(cs, c)
+            if not sell:
+                bot_log(pid, "hold", why + ". Holding; the stop-loss and target stay in place.")
+                continue
+            res, err = close_position(pid, "Auto-trader")
+            if err:
+                bot_log(pid, "error", "Wanted to sell, but: " + err[0])
+            else:
+                t = res.get("trade") or {}
+                bot_log(pid, "sell", why + f". Sold: {'+' if t.get('pnl', 0) >= 0 else '−'}${abs(t.get('pnl', 0)):,.2f} after fees." if t else why + ". " + res.get("note", "Sold."))
+        except Exception as e:
+            bot_log(pid, "error", "Couldn't check this coin: " + str(e)[:160])
+    opened, pnl = bot_today()
+    open_now = sum(1 for p in STATE["positions"].values() if p.get("bot"))
+    if pnl <= -c["loss_limit"] and BOT["stopped_day"] != today():
+        BOT["stopped_day"] = today()
+        bot_log("", "stop", f"Lost ${-pnl:,.2f} today, which reaches the auto-trader's ${c['loss_limit']:,.2f} daily limit. No more buys until tomorrow.")
+    for pid in c["coins"]:
+        if pid in STATE["positions"]:
+            continue
+        try:
+            cs = closed_candles(pid, gran)
+            if not cs or BOT["seen"].get(pid) == cs[-1]["t"]:
+                continue
+            BOT["seen"][pid] = cs[-1]["t"]
+            buy, _, why = bot_signals(cs, c)
+            if not buy:
+                bot_log(pid, "wait", why + ". No buy signal.")
+            elif open_now >= c["max_open"]:
+                bot_log(pid, "skip", why + f". Buy signal, but {open_now} auto-trade{'s are' if open_now != 1 else ' is'} already open (limit {c['max_open']}).")
+            elif opened >= c["max_trades"]:
+                bot_log(pid, "skip", why + f". Buy signal, but today's limit of {c['max_trades']} trades is used up.")
+            elif pnl <= -c["loss_limit"]:
+                bot_log(pid, "skip", why + ". Buy signal, but the daily loss limit was reached.")
+            else:
+                pos, err = open_position(pid, c["usd"], c["stop_pct"] / 100, c["tp_pct"] / 100, bot=True)
+                if err:
+                    bot_log(pid, "error", why + ". Buy signal, but: " + err)
+                else:
+                    opened, open_now = opened + 1, open_now + 1
+                    bot_log(pid, "buy", why + f". Bought ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''}"
+                            + (f" at {pos['entry']:,.6g}, stop {pos['stop']:,.6g}, target {pos['tp']:,.6g}." if pos.get("entry") else "."))
+        except Exception as e:
+            bot_log(pid, "error", "Couldn't check this coin: " + str(e)[:160])
+    return "ran"
+
+
+def bot_view():
+    opened, pnl = bot_today()
+    return {"config": BOT["config"], "log": BOT["log"][:80], "last_run": BOT["last_run"], "today_trades": opened, "today_pnl": pnl,
+            "open": [p for p in STATE["positions"].values() if p.get("bot")], "scheduled": bool(BOT_KEY),
+            "mode": "paused" if LIVE and not BOT_LIVE else ("live" if LIVE else "paper"), "max_order_usd": MAX_ORDER_USD,
+            "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD, "grans": list(BOT_GRANS)}
+
+
+@app.post("/bot/tick")
+def bot_tick_route():
+    if not BOT_KEY or not hmac.compare_digest(request.headers.get("X-Bot-Key", ""), BOT_KEY):
+        abort(404)
+    with LOCK:
+        try:
+            return jsonify(result=bot_tick())
+        finally:
+            save_bot()
+
+
+@app.get("/api/bot")
+def bot_get():
+    with LOCK:
+        return jsonify(bot_view())
+
+
+@app.post("/api/bot")
+def bot_set():
+    with LOCK:
+        was = BOT["config"]["enabled"]
+        BOT["config"] = bot_clean(request.get_json(force=True) or {})
+        now_on = BOT["config"]["enabled"]
+        if now_on != was:
+            bot_log("", "on" if now_on else "off", "Auto-trader switched on. It checks every 5 minutes and acts once per new candle." if now_on
+                    else "Auto-trader switched off. Open auto-trades keep their stop-loss and target.")
+        if now_on and not was:
+            BOT["seen"] = {}  # look at the latest candle right away
+        save_bot()
+        return jsonify(bot_view())
+
+
+@app.post("/api/bot/run")
+def bot_run_now():
+    with LOCK:
+        try:
+            r = bot_tick("manual")
+        finally:
+            save_bot()
+        v = bot_view()
+        v["result"] = r
+        return jsonify(v)
+
+
+@app.post("/api/bot/closeall")
+def bot_close_all():
+    with LOCK:
+        msgs = []
+        for pid, pos in list(STATE["positions"].items()):
+            if pos.get("bot"):
+                res, err = close_position(pid, "Auto-trader closed")
+                msgs.append(f"{pid}: " + (err[0] if err else "sold"))
+                bot_log(pid, "error" if err else "sell", ("Couldn't close: " + err[0]) if err else "Closed by you from the Auto-trader screen.")
+        save_bot()
+        v = bot_view()
+        v["result"] = msgs or ["No open auto-trades."]
+        return jsonify(v)
 
 
 if __name__ == "__main__":

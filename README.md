@@ -107,6 +107,11 @@ Good to know for the cloud version:
   coins with at least $2M traded in 24 hours, because tiny coins jump on very little money.
 - **Portfolio.** Everything in your Coinbase account with its dollar value, your open trades and your trade history.
   "Add money" opens Coinbase: the app's key has no Transfer permission, so it can never move money in or out.
+- **Auto-trader.** Runs one rule from the Lab by itself. Google Cloud Scheduler wakes the site every 5 minutes; the bot
+  looks at each coin once per completed candle (15 minutes or 1 hour), buys on the rule's signal with your stop-loss
+  and take-profit, and sells on its exit signal. Limits: amount per trade, trades per day, positions at once and a
+  daily loss stop, all inside the site's own limits. It logs every decision and never touches trades you made yourself.
+  It paper trades unless the site is deployed with both `LIVE_TRADING=true` and `BOT_LIVE=true`.
 - **Lab.** Tests a rule (trend, dip-buy or breakout) on up to 90 days of real Coinbase prices, including fees, on one
   coin or on the top 10. If a rule loses money there, it will almost certainly lose money live.
 
