@@ -52,7 +52,7 @@ _ALLOWED = os.getenv("ALLOWED_PRODUCTS", "BTC-USD,ETH-USD,SOL-USD").strip()
 TOP = _ALLOWED.lower() == "top"  # ALLOWED_PRODUCTS=top: Coinbase's most traded USD coins, refreshed every few minutes
 PRODUCTS = [p.strip().upper() for p in ("BTC-USD,ETH-USD,SOL-USD" if TOP else _ALLOWED).replace(";", ",").split(",") if p.strip()]
 MARKET_SIZE = int(env_float("MARKET_SIZE", 25))
-MIN_VOLUME_USD = env_float("MIN_VOLUME_USD", 2_000_000)  # skip thinly traded coins: wide spreads eat small trades
+MIN_VOLUME_USD = env_float("MIN_VOLUME_USD", 1_000_000)  # skip thinly traded coins: wide spreads eat small trades
 STABLES = {"USDT", "USDC", "DAI", "PYUSD", "EURC", "GUSD", "USDS", "FDUSD", "TUSD", "PAX", "RLUSD", "USD1", "EUR", "GBP"}
 PORT = int(os.getenv("PORT", "8787"))
 STATE_FILE = HERE / ("state-demo.json" if DEMO else "state.json")
@@ -620,7 +620,7 @@ def check_code(code):
     return False
 
 
-PUBLIC_PATHS = ("/login", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png", "/bot/tick")  # /bot/tick checks its own key
+PUBLIC_PATHS = ("/login", "/health", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png", "/bot/tick")  # /bot/tick checks its own key
 
 LOGIN_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sign in · Daytrade</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Daytrade">
@@ -684,7 +684,8 @@ def headers(resp):
     return resp
 
 
-@app.get("/healthz")
+@app.get("/health")
+@app.get("/healthz")  # Cloud Run reserves paths ending in "z", so use /health there
 def healthz():
     return "ok"
 
@@ -917,17 +918,24 @@ def preview():
         err = check_buy(pid, usd, stop_pct, tp_pct, not LIVE)
         if err:
             return jsonify(error=err), 400
-        r = d(client.preview_market_order_buy(product_id=pid, quote_size=round_to(usd, product(pid)["quote_increment"])))
-        if r.get("errs"):
-            return jsonify(error="Coinbase says: " + ", ".join(map(str, r["errs"]))), 400
         ask = quotes(pid)[pid]["ask"]
-        fee = f(r.get("commission_total"))
-        size = f(r.get("base_size")) or (usd - fee) / ask
+        if LIVE:  # Coinbase's own quote: exact fee, and it checks your balance
+            r = d(client.preview_market_order_buy(product_id=pid, quote_size=round_to(usd, product(pid)["quote_increment"])))
+            errs = [str(x) for x in r.get("errs") or []]
+            if any("INSUFFICIENT_FUND" in x for x in errs):
+                return jsonify(error="Not enough cash in your Coinbase account for this order. Add money on Coinbase first."), 400
+            if errs:
+                return jsonify(error="Coinbase says: " + ", ".join(errs)), 400
+            fee = f(r.get("commission_total"))
+            size = f(r.get("base_size")) or (usd - fee) / ask
+        else:  # paper: same maths as a paper fill (Coinbase's preview would refuse an empty account)
+            r, fee = {}, usd * taker_fee()
+            size = (usd - fee) / ask
         stop, tp = ask * (1 - stop_pct), ask * (1 + tp_pct)
         loss = usd - size * stop * (1 - taker_fee())
         gain = size * tp * (1 - taker_fee()) - usd
         return jsonify(usd=usd, fee=fee, size=size, price=ask, stop=stop, tp=tp, max_loss=round(loss, 2), target_gain=round(gain, 2),
-                       breakeven=round(usd / (size * (1 - taker_fee())), 2), live=LIVE, warnings=(r.get("warning") or []) + thin_warning(pid))
+                       breakeven=usd / (size * (1 - taker_fee())), live=LIVE, warnings=(r.get("warning") or []) + thin_warning(pid))
 
 
 def open_position(pid, usd, stop_pct, tp_pct, bot=False):

@@ -104,7 +104,7 @@ Good to know for the cloud version:
 - **Trade.** Coinbase's most traded coins with live prices and 24-hour change. Search finds every coin Coinbase sells.
   On a wide screen the order ticket sits to the right of the chart; on a phone it opens as a sheet.
 - **Discover.** New listings, today's biggest gainers and losers, and the most traded coins. Gainers and losers only count
-  coins with at least $2M traded in 24 hours, because tiny coins jump on very little money.
+  coins with at least $1M traded in 24 hours, because tiny coins jump on very little money.
 - **Portfolio.** Everything in your Coinbase account with its dollar value, your open trades and your trade history.
   "Add money" opens Coinbase: the app's key has no Transfer permission, so it can never move money in or out.
 - **Auto-trader.** Runs one rule from the Lab by itself. Google Cloud Scheduler wakes the site every 5 minutes; the bot

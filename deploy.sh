@@ -110,7 +110,7 @@ gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$PN-c
 
 say "Building and deploying (a few minutes the first time)"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --service-account "$SA" \
-  --allow-unauthenticated --max-instances 1 --min-instances 0 --cpu 1 --memory 512Mi --timeout 60 \
+  --allow-unauthenticated --max-instances 1 --min-instances 0 --cpu 1 --memory 512Mi --timeout 120 \
   --set-secrets "$SECRETS" \
   --set-env-vars "^@^AUTH=on@STORE=firestore@DEMO=$DEMO@LIVE_TRADING=$LIVE_TRADING@MAX_ORDER_USD=$MAX_ORDER_USD@DAILY_LOSS_LIMIT_USD=$DAILY_LOSS_LIMIT_USD@ALLOWED_PRODUCTS=$ALLOWED_PRODUCTS@TIMEZONE=$TIMEZONE@KEY_UPLOAD=on@BOT_LIVE=$BOT_LIVE" \
   --quiet
