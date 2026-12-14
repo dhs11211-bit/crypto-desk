@@ -464,7 +464,10 @@ const hm=t=>new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-dig
 let tt=0;function toast(t,err){const e=$('#toast');e.textContent=t;e.className='toast on'+(err?' err':'');clearTimeout(tt);tt=setTimeout(()=>e.className='toast',4500)}
 async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify(body)}:{});
  if(r.status===401&&AUTH){location.href='/login';throw new Error('Signed out')}
- const j=await r.json().catch(()=>({error:'Unexpected response ('+r.status+')'}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
+ let t='',j;try{t=await r.text()}catch(e){throw new Error('The reply was cut off on the way ('+e.name+': '+e.message+'). Check your connection, VPN or antivirus web shield.')}
+ try{j=t?JSON.parse(t):{}}catch(e){console.error('Unreadable reply from',path,r.status,r.headers.get('content-type'),t.slice(0,300));
+  throw new Error('Unreadable reply ('+r.status+', '+(r.headers.get('content-type')||'no type')+', '+t.length+' characters): '+e.message+'. It starts with: '+t.slice(0,80))}
+ if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 
 async function loadCoins(){try{const r=await api('/api/coins');COINS=r.coins||[];coinBy={};for(const c of COINS)coinBy[c.id]=c;MINVOL=r.min_volume||0;TOPMODE=!!r.top;render(true)}catch(e){}}
 let MINVOL=0,TOPMODE=false;

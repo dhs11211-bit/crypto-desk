@@ -942,7 +942,10 @@ def candles():
     if pid not in visible(pid):
         abort(400)
     end = int(time.time())
-    r = d(client.get_public_candles(product_id=pid, start=str(end - 180 * 60), end=str(end), granularity="ONE_MINUTE"))
+    try:
+        r = d(client.get_public_candles(product_id=pid, start=str(end - 180 * 60), end=str(end), granularity="ONE_MINUTE"))
+    except Exception:  # usually Coinbase limiting how fast the page loads many small charts at once; the page tries again
+        return jsonify(error="Coinbase is busy; the chart will load on the next refresh."), 503
     cs = [{"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"])} for c in r.get("candles", [])]
     return jsonify(sorted(cs, key=lambda c: c["t"]))
 
