@@ -279,6 +279,24 @@ input,select{font-size:15px;min-height:40px}
 .cnote{align-self:center;font-size:12.5px;color:var(--ink3);margin:0;max-width:600px;text-align:center}
 .src{display:block;margin-top:8px;font-size:12px;color:var(--ink3)}.src a{color:var(--blue);text-decoration:none}
 @media(max-width:899px){.tabbar{border-top:1px solid var(--line)}}
+@media(max-width:899px){.tabbar{justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding-left:4px;padding-right:4px}.tabbar::-webkit-scrollbar{display:none}.tabbar a{flex:0 0 auto;min-width:64px;font-size:10.5px;letter-spacing:0}}
+.tabbar a{position:relative}.tabbar .dot{position:absolute;top:6px;left:calc(50% + 6px);width:8px;height:8px;border-radius:50%;background:var(--red)}
+@media(min-width:900px){.tabbar .dot{position:static;margin-left:auto}}
+.dh{display:flex;align-items:center}.bell{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--ink2);background:transparent}
+.bell svg{width:16px;height:16px}.bell:hover{color:var(--ink);border-color:var(--ink2)}
+.rbar{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px}.rbar .seg{flex:0 1 auto}.rbar .seg button{padding:0 14px;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}.kpi>span{display:block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.kpi b{display:block;font-size:22px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi em{display:block;font-style:normal;font-size:12.5px;color:var(--ink2);margin-top:2px}
+.rchart{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 14px 8px}.rch{display:flex;justify-content:space-between;gap:10px;font-size:14px;flex-wrap:wrap}
+#rcv{width:100%;height:220px;display:block;margin-top:8px}
+.ck2{flex:none;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;background:var(--ink2);margin-right:2px}.ck2.ok{background:var(--gpill)}
+.row .l small{display:block;font-size:12.5px;color:var(--ink2);margin-top:1px;line-height:1.35}
+.alnow{margin:0;padding:0 16px 8px;font-size:13px;color:var(--ink2);min-height:0}.alnow:empty{display:none}.alnow button{color:var(--blue);font-size:13px;font-weight:600;padding:0 4px}
+.row .x{flex:none;width:32px;height:32px;border-radius:8px;color:var(--ink2);font-size:18px}.row .x:hover{background:var(--fill);color:var(--red)}
+.tgt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.row .r.up{color:var(--green)}.row .r.dn{color:var(--red)}
+
 .row>.l{min-width:46%}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
@@ -291,8 +309,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
  <a href="#ai" data-v="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg>AI</a>
  <a href="#discover" data-v="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Discover</a>
  <a href="#portfolio" data-v="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Portfolio</a>
+ <a href="#results" data-v="results"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>Results</a>
  <a href="#lab" data-v="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg>Lab</a>
  <a href="#bot" data-v="bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3.5" r="1"/><path d="M9 13.5v1M15 13.5v1"/><path d="M2 13v3M22 13v3"/></svg>Auto</a>
+ <a href="#alerts" data-v="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>Alerts<i class="dot" id="adot" hidden></i></a>
  <a href="#account" data-v="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</a>
 </nav>
 <main class="app">
@@ -304,7 +324,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
     <div class="group" id="coins"><p class="empty">Loading markets…</p></div><p class="note" id="modenote"></p>
    </div>
    <div class="detail">
-    <div class="dh"><span class="ic" id="dic">·</span><div class="nm"><b id="dname">—</b><span id="dpair"></span></div></div>
+    <div class="dh"><span class="ic" id="dic">·</span><div class="nm"><b id="dname">—</b><span id="dpair"></span></div><button class="bell" id="dbell" title="Set a price alert for this coin" aria-label="Set a price alert for this coin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>Alert</button></div>
     <div class="price"><b id="dpx">—</b><span id="dchg"></span><em id="dwhen"></em></div>
     <canvas id="cv" aria-label="Price chart from Coinbase. Move across it to see earlier prices."></canvas>
     <div class="ctl">
@@ -509,6 +529,57 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
   <form class="ask" id="aform"><textarea id="aq" rows="1" placeholder="Ask about coins, your trades or a strategy…" aria-label="Message"></textarea><button class="big" id="asend" type="submit">Send</button></form>
   <p class="gf">The assistant can be wrong and can’t predict prices. It never trades by itself: every trade or setting change waits for your Approve. Each question costs a few cents on your Claude account.</p>
  </section>
+ <section data-view="results" hidden>
+  <div class="head"><div><h1>Results</h1><p class="sub" id="rsub">How your trading has actually gone, after fees.</p></div><span class="pill-badge" id="rmode">…</span></div>
+  <div class="rbar"><div class="seg" id="rrange" role="group" aria-label="Period"><button data-r="7">7 days</button><button data-r="30">30 days</button><button data-r="90">90 days</button><button data-r="all" aria-pressed="true">All</button></div>
+   <div class="seg" id="rmodes" role="group" aria-label="Money"><button data-m="paper" aria-pressed="true">Practice</button><button data-m="live">Real money</button></div></div>
+  <div class="kpis" id="rkpi"></div>
+  <div class="card rchart"><div class="rch"><b>Profit or loss after fees</b><span class="mute" id="rchl"></span></div><i id="rpos" class="up" hidden></i><i id="rline" style="color:var(--line)" hidden></i><i id="rneg" class="dn" hidden></i><canvas id="rcv" aria-label="Total profit or loss over time"></canvas></div>
+  <div class="two-col">
+   <div>
+    <p class="gt">Who traded</p><div class="group" id="rsrc"></div>
+    <p class="gt">By rule</p><div class="group" id="rrule"></div>
+    <p class="gt">By coin</p><div class="group" id="rcoin"></div>
+   </div>
+   <div>
+    <p class="gt">Ready for real money?</p><div class="group" id="rcheck"></div>
+    <p class="gf" id="rcheckn">A checklist, not a promise: past results, even good ones, don't guarantee future profits. Start small.</p>
+    <p class="gt">Stock auto-tester (practice)</p><div class="group" id="rstock"></div>
+    <p class="gt">Recent trades</p><div class="group" id="rrec"></div>
+   </div>
+  </div>
+ </section>
+ <section data-view="alerts" hidden>
+  <div class="head"><div><h1>Alerts</h1><p class="sub">A message on your phone or computer when a price is reached, or when the auto-traders buy or sell.</p></div></div>
+  <div class="two-col">
+   <div>
+    <p class="gt">New price alert</p>
+    <form class="group" id="alf">
+     <div class="row"><span class="l">Market</span><div class="seg" id="almk" role="group" aria-label="Market" style="min-width:170px"><button type="button" data-mk="crypto" aria-pressed="true">Crypto</button><button type="button" data-mk="stocks">Stocks</button></div></div>
+     <label class="row"><span class="l">Coin or stock</span><input id="alsym" list="alsyms" placeholder="BTC" autocomplete="off" spellcheck="false" style="max-width:150px;text-transform:uppercase"></label>
+     <datalist id="alsyms"></datalist>
+     <div class="row"><span class="l">When the price</span><div class="seg" id="alop" role="group" aria-label="Direction" style="min-width:190px"><button type="button" data-op="above" aria-pressed="true">Rises to</button><button type="button" data-op="below">Falls to</button></div></div>
+     <label class="row"><span class="l">Price, $</span><input id="alpx" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" style="max-width:150px"></label>
+     <p class="alnow" id="alnow"></p>
+     <label class="row"><span class="l">Note <span class="mute">(optional)</span></span><input id="alnote" maxlength="140" placeholder="e.g. think about selling" style="max-width:220px"></label>
+    </form>
+    <div class="btns"><button class="big" id="aladd">Add alert</button></div>
+    <p class="gt">Waiting</p><div class="group" id="allist"></div>
+    <p class="gt" id="alfh" hidden>Triggered</p><div class="group" id="alfired" hidden></div>
+    <div class="btns" id="alclrw" hidden><button class="big alt" id="alclr">Clear triggered alerts</button></div>
+   </div>
+   <div>
+    <p class="gt">Notifications on this device</p>
+    <div class="group">
+     <label class="row"><span class="l"><b id="alpst">Off</b><br><span class="mute" style="font-size:13px" id="alpsub">Get alerts even when this site is closed</span></span><input type="checkbox" class="sw" id="alpush" aria-label="Notifications on this device"></label>
+     <label class="row"><span class="l">Tell me when the auto-traders buy or sell<br><span class="mute" style="font-size:13px">Crypto auto-trader, Autopilot and stock auto-tester</span></span><input type="checkbox" class="sw" id="altr" aria-label="Trade notifications"></label>
+     <button class="row btn" id="altest" type="button">Send a test notification</button>
+    </div>
+    <p class="gf" id="alpn">Prices are checked every minute. On iPhone, first add this site to your Home Screen (Share, then Add to Home Screen) and open it from there.</p>
+    <p class="gt">Recent notifications</p><div class="group" id="alev"></div>
+   </div>
+  </div>
+ </section>
  <section data-view="account" hidden>
   <div class="head"><h1>Account</h1></div>
   <div class="two-col">
@@ -605,7 +676,7 @@ async function api(path,body){const r=await fetch(path,body?{method:'POST',heade
 
 async function loadCoins(){try{const r=await api('/api/coins');COINS=r.coins||[];coinBy={};for(const c of COINS)coinBy[c.id]=c;MINVOL=r.min_volume||0;TOPMODE=!!r.top;render(true)}catch(e){}}
 let MINVOL=0,TOPMODE=false;
-async function refresh(){try{S=await api('/api/status'+(prod?'?also='+encodeURIComponent(prod):''));if(!prod)prod=S.products[0];ORD.usd.max=S.limits.max_order_usd;if(ORD.usd.v>ORD.usd.max)ORD.usd.v=ORD.usd.max;render(true)}catch(e){$('#sub').textContent='Connection problem: '+e.message}}
+async function refresh(){try{S=await api('/api/status'+(prod?'?also='+encodeURIComponent(prod):''));alCheckNew(S.alert_seq);if(!prod)prod=S.products[0];ORD.usd.max=S.limits.max_order_usd;if(ORD.usd.v>ORD.usd.max)ORD.usd.v=ORD.usd.max;render(true)}catch(e){$('#sub').textContent='Connection problem: '+e.message}}
 let lastAll=0;async function loadCandles(all){const list=all?S.products:[prod];
  for(let i=0;i<list.length;i+=4){await Promise.all(list.slice(i,i+4).map(async p=>{try{C[p]=await api('/api/candles?product='+encodeURIComponent(p))}catch(e){}}))}render()}
 const mid=p=>{const q=S.quotes[p]||{};return q.bid&&q.ask?(q.bid+q.ask)/2:q.ask||q.bid||(coinBy[p]&&coinBy[p].price)||0};
@@ -699,8 +770,8 @@ document.addEventListener('click',async e=>{const sb=e.target.closest('.step but
  const pr=e.target.closest('[data-protect]');if(pr){try{await api('/api/protect',{product:pr.dataset.protect});toast('Protection placed on Coinbase.')}catch(err){toast(err.message,true)}refresh()}});
 $('#shx').addEventListener('click',closeSheet);$('#scrim').addEventListener('click',closeSheet);addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)closeSheet()});
 
-const VIEWS=['trade','stocks','ai','discover','portfolio','lab','bot','account'];const view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'trade';
-function show(){const v=view();document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);if(S)render(true)}
+const VIEWS=['trade','stocks','ai','discover','portfolio','results','lab','bot','alerts','account'];const view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'trade';
+function show(){const v=view();document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);const ta=document.querySelector('.tabbar a[aria-current]');if(ta&&innerWidth<900)ta.scrollIntoView({inline:'center',block:'nearest'});if(S)render(true)}
 addEventListener('hashchange',show);
 const MODES={live:['Live','live','Live trading: orders use real money in your Coinbase account.'],paper:['Paper','','Paper trading: real Coinbase prices and fees, but no real orders are sent.'],demo:['Demo','demo','Demo: simulated exchange, not connected to Coinbase.']};
 function posCard(p){const pl=p.unrealized||0,d=pdg(p.entry||1);return`${p.warning?`<div class="alert">${esc(p.warning)}${!p.paper&&p.status==='open'&&!p.bracket_id?`<button data-protect="${esc(p.product)}">Protect again</button>`:''}</div>`:''}<div class="poscard"><div class="top"><span class="mute">Your ${esc(name(p.product))}${p.paper?' · paper':''}${p.bot?' · auto':''}</span><b class="${p.status==='pending'?'':cl(pl)}">${p.status==='pending'?(p.order==='limit'?'Waiting for price':'Confirming…'):sgn(pl)}</b></div>
@@ -1038,6 +1109,102 @@ $('#logout').addEventListener('click',async()=>{try{await api('/logout',{})}catc
 show();loadCoins();refresh().then(()=>loadCandles(true));setInterval(()=>{if(!document.hidden)loadCoins()},300000);
 setInterval(()=>{if(!document.hidden)refresh()},3000);
 setInterval(()=>{if(!document.hidden&&S){const all=Date.now()-lastAll>60000;if(all)lastAll=Date.now();loadCandles(all);if(view()==='trade')loadChart()}},20000);
+/* ---------------- Alerts ---------------- */
+const AL={d:null,mk:'crypto',op:'above',seen:+(localStorage.getItem('al-seen')||0),t:0};
+const alPx=x=>x==null?'—':'$'+(x>=1?nf(x,2):Number(x).toPrecision(4));
+const alSym=a=>a.market==='crypto'?base(a.symbol):a.symbol;
+function alSeg(id,key,val){document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset[key]===val))}
+async function alLoad(){try{AL.d=await api('/api/alerts');alRender()}catch(e){}}
+function alRow(a){const nm=alSym(a);const ic=a.market==='crypto'?ich(a.symbol):`<span class="ic" style="background:${hue(a.symbol)};font-size:10px">${esc(a.symbol.slice(0,4))}</span>`;
+ const sub=a.fired?`Reached ${alPx(a.fired_price)} · ${esc(a.fired.slice(5,16))}`:(a.last?'Now '+alPx(a.last)+' · ':'')+'set '+esc(a.created.slice(5,10));
+ return`<div class="row">${ic}<span class="l"><b>${esc(nm)}</b> ${a.op==='above'?'rises to':'falls to'} <span class="tgt">${alPx(a.price)}</span><small>${sub}${a.note?' · '+esc(a.note):''}</small></span><button class="x" data-del="${esc(a.id)}" aria-label="Delete alert" title="Delete">×</button></div>`}
+function alRender(){const d=AL.d;if(!d)return;const live=d.alerts.filter(a=>!a.fired),fired=d.alerts.filter(a=>a.fired);
+ $('#allist').innerHTML=live.map(alRow).join('')||'<p class="empty">No alerts yet. Add one above, or press Alert next to any coin.</p>';
+ $('#alfired').innerHTML=fired.map(alRow).join('');$('#alfired').hidden=$('#alfh').hidden=$('#alclrw').hidden=!fired.length;
+ $('#altr').checked=!!d.prefs.trades;
+ $('#alev').innerHTML=d.events.map(e=>`<div class="row"><span class="l"><b>${esc(e.title)}</b><small>${esc(e.body)}</small></span><span class="r mute" style="font-size:12.5px;white-space:nowrap">${esc(e.t.slice(5,16))}</span></div>`).join('')||'<p class="empty">Nothing yet.</p>';
+ alPushState();if(view()==='alerts')alMarkSeen()}
+function alMarkSeen(){if(AL.d){AL.seen=AL.d.seq;localStorage.setItem('al-seen',AL.seen)}$('#adot').hidden=true}
+async function alCheckNew(seq){if(seq==null||seq<=AL.seen)return;const before=AL.seen;await alLoad();
+ const fresh=(AL.d?AL.d.events:[]).filter(e=>e.id>before&&e.kind!=='test');if(fresh.length&&view()!=='alerts'){toast(fresh[0].title+' · '+fresh[0].body);$('#adot').hidden=false}
+ if(view()!=='alerts'&&!fresh.length){AL.seen=seq;localStorage.setItem('al-seen',seq)}}
+function alNow(){const s=$('#alsym').value.trim().toUpperCase();const el=$('#alnow');if(!s){el.innerHTML='';return}
+ if(AL.mk==='crypto'){const p=s.includes('-')?s:s+'-USD';const q=S&&S.quotes&&S.quotes[p];if(q&&q.bid){const m=(q.bid+q.ask)/2;el.innerHTML=`${esc(name(p))} is now <b>${alPx(m)}</b> <button type="button" data-pc="1.05">+5%</button><button type="button" data-pc="0.95">−5%</button><button type="button" data-pc="1.1">+10%</button><button type="button" data-pc="0.9">−10%</button>`;el.dataset.px=m}else el.innerHTML=''}
+ else{clearTimeout(AL.t);AL.t=setTimeout(async()=>{try{const d=await api('/api/stocks/quote?symbol='+encodeURIComponent(s));if($('#alsym').value.trim().toUpperCase()!==s)return;el.innerHTML=`${esc(d.name||s)} is now <b>${alPx(d.price)}</b> <button type="button" data-pc="1.05">+5%</button><button type="button" data-pc="0.95">−5%</button><button type="button" data-pc="1.1">+10%</button><button type="button" data-pc="0.9">−10%</button>`;el.dataset.px=d.price}catch(e){el.textContent=e.message}},450)}}
+function alSyms(){$('#alsyms').innerHTML=AL.mk==='crypto'?(COINS.length?COINS.map(c=>c.id):(S?S.products:[])).slice(0,400).map(p=>`<option value="${esc(base(p))}">${esc(name(p))}</option>`).join(''):''}
+$('#almk').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;AL.mk=b.dataset.mk;alSeg('almk','mk',AL.mk);$('#alsym').placeholder=AL.mk==='crypto'?'BTC':'AAPL';alSyms();alNow()});
+$('#alop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;AL.op=b.dataset.op;alSeg('alop','op',AL.op)});
+$('#alsym').addEventListener('input',alNow);
+$('#alnow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=+$('#alnow').dataset.px,f=+b.dataset.pc;const v=m*f;$('#alpx').value=v>=1?v.toFixed(2):v.toPrecision(4);AL.op=f>1?'above':'below';alSeg('alop','op',AL.op)});
+$('#alf').addEventListener('submit',e=>{e.preventDefault();$('#aladd').click()});
+$('#aladd').addEventListener('click',async()=>{const sym=$('#alsym').value.trim(),px=parseFloat($('#alpx').value);if(!sym){toast('Type a coin or stock symbol.',true);return}if(!(px>0)){toast('Type the price for the alert.',true);return}
+ try{AL.d=await api('/api/alerts',{market:AL.mk,symbol:sym,op:AL.op,price:px,note:$('#alnote').value});alRender();$('#alpx').value='';$('#alnote').value='';toast('Alert added: '+alSym(AL.d.alerts[0])+(AL.op==='above'?' rises to ':' falls to ')+alPx(px)+'.'+(AL.d.devices?'':' Turn on notifications to get it when the site is closed.'))}catch(e){toast(e.message,true)}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;try{AL.d=await api('/api/alerts/delete',{id:b.dataset.del});alRender()}catch(er){toast(er.message,true)}});
+$('#alclr').addEventListener('click',async()=>{try{AL.d=await api('/api/alerts/delete',{id:'fired'});alRender()}catch(e){toast(e.message,true)}});
+$('#altr').addEventListener('change',async e=>{try{AL.d=await api('/api/alerts/prefs',{trades:e.target.checked});alRender()}catch(er){toast(er.message,true)}});
+$('#altest').addEventListener('click',async()=>{try{AL.d=await api('/api/alerts/test',{});alRender();toast(AL.d.devices?'Sent. It should appear in a few seconds.':'Sent to the list below. Turn on notifications to get it on this device too.')}catch(e){toast(e.message,true)}});
+$('#dbell').addEventListener('click',()=>{if(!prod)return;AL.mk='crypto';alSeg('almk','mk','crypto');$('#alsym').value=base(prod);location.hash='#alerts';setTimeout(()=>{alNow();$('#alpx').focus()},50)});
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function alPushState(){const sw=$('#alpush');if(!pushOK()){sw.checked=false;sw.disabled=true;$('#alpst').textContent='Not available';$('#alpsub').textContent=/iPhone|iPad/.test(navigator.userAgent)?'On iPhone: Share, Add to Home Screen, then open the site from your Home Screen':'This browser can\'t show notifications';return}
+ let on=false;try{const r=await navigator.serviceWorker.getRegistration('/');const s=r&&await r.pushManager.getSubscription();on=!!s&&Notification.permission==='granted'}catch(e){}
+ sw.checked=on;$('#alpst').textContent=on?'On':Notification.permission==='denied'?'Blocked':'Off';$('#alpsub').textContent=on?'This device gets your alerts, even with the site closed':Notification.permission==='denied'?'Notifications are blocked for this site in your browser settings':'Get alerts even when this site is closed'}
+$('#alpush').addEventListener('change',async e=>{const sw=e.target;sw.disabled=true;try{
+ if(sw.checked){const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error(perm==='denied'?'Notifications are blocked. Allow them for this site in your browser settings.':'Notifications were not allowed.');
+  if(!AL.d)await alLoad();const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(AL.d.push_key)});
+  AL.d=await api('/api/alerts/subscribe',{subscription:sub.toJSON(),device:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||''});toast('Notifications are on for this device.')}
+ else{const r=await navigator.serviceWorker.getRegistration('/');const sub=r&&await r.pushManager.getSubscription();if(sub){AL.d=await api('/api/alerts/unsubscribe',{endpoint:sub.endpoint});await sub.unsubscribe()}toast('Notifications are off for this device.')}
+}catch(er){sw.checked=!sw.checked;toast(er.message,true)}sw.disabled=false;alRender()});
+if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go){const h=e.data.go.split('#')[1];if(h)location.hash='#'+h}});
+ if(window.Notification&&Notification.permission==='granted')navigator.serviceWorker.register('/sw.js').catch(()=>{})}
+addEventListener('hashchange',()=>{if(view()==='alerts'){alLoad();alSyms();alMarkSeen()}if(view()==='results')rLoad()});
+
+/* ---------------- Results ---------------- */
+const RS={range:'all',mode:null,d:null};
+const sg2=n=>n==null?'—':sgn(n);
+async function rLoad(){if(!RS.mode)RS.mode=S&&S.mode==='live'?'live':'paper';alSeg('rmodes','m',RS.mode);alSeg('rrange','r',RS.range);
+ try{RS.d=await api('/api/results?mode='+RS.mode+'&range='+RS.range);rRender()}catch(e){$('#rkpi').innerHTML='<p class="empty">'+esc(e.message)+'</p>'}}
+function rGroup(rows,empty){return rows.length?rows.map(r=>`<div class="row"><span class="l"><b>${esc(r.name)}</b><small>${r.trades} trade${r.trades!==1?'s':''} · ${r.win_rate}% won · fees ${usd(r.fees)}</small></span><span class="r ${cl(r.pnl)}" style="font-weight:600">${sgn(r.pnl)}</span></div>`).join(''):`<p class="empty">${empty}</p>`}
+function rRender(){const d=RS.d,s=d.stats;$('#rmode').textContent=d.mode==='live'?'Real money':'Practice money';
+ $('#rsub').textContent=d.since?'Since '+d.since.slice(0,10)+' · after all fees':'How your trading has actually gone, after fees.';
+ const pf=s.profit_factor==null?'—':s.profit_factor;
+ const btc=d.btc?`Bitcoin ${d.btc.pct>=0?'+':''}${nf(d.btc.pct,1)}% over the same time`:'';
+ $('#rkpi').innerHTML=[['Profit or loss',`<span class="${cl(s.pnl)}">${sgn(s.pnl)}</span>`,s.return_pct!=null?`${s.return_pct>=0?'+':''}${nf(s.return_pct,2)}% on ${usd(s.invested)} traded`:'after fees'],
+  ['Trades',s.trades,s.trades?`${s.wins} won · ${s.losses} lost`:'none closed yet'],
+  ['Win rate',s.win_rate!=null?nf(s.win_rate,0)+'%':'—',s.avg_win!=null||s.avg_loss!=null?`avg win ${sg2(s.avg_win)} · loss ${sg2(s.avg_loss)}`:''],
+  ['Fees paid',usd(s.fees),`profit factor ${pf}`],
+  ['Worst drop',s.trades?'−'+usd(s.max_drawdown).replace('−',''):'—','from a high point'],
+  ['Open now',d.open.length?`<span class="${cl(d.unrealized)}">${sgn(d.unrealized)}</span>`:'0',d.open.length?`${d.open.length} trade${d.open.length>1?'s':''}, not sold yet`:'no open trades'],
+  ['Best · worst',s.trades?`${sg2(s.best)}`:'—',s.trades?'worst '+sg2(s.worst):''],
+  ['Avg time held',s.avg_hold_h!=null?(s.avg_hold_h<48?nf(s.avg_hold_h,1)+' h':nf(s.avg_hold_h/24,1)+' days'):'—',btc]]
+  .map(([a,b,c])=>`<div class="kpi"><span>${a}</span><b>${b}</b><em>${c}</em></div>`).join('');
+ $('#rchl').textContent=d.daily.length?d.daily.length+' day'+(d.daily.length>1?'s':'')+' with closed trades':'';
+ rDraw();
+ $('#rsrc').innerHTML=rGroup(d.by_source,'No closed trades yet.');
+ $('#rrule').innerHTML=rGroup(d.by_rule,'No auto-trades closed yet.');
+ $('#rcoin').innerHTML=rGroup(d.by_coin,'No closed trades yet.');
+ const c=d.checklist;$('#rcheck').innerHTML=`<div class="row"><span class="l"><b>${c.passed} of ${c.total} checks passed</b><small>${c.passed===c.total?'Everything here looks good. If you switch, start with small amounts.':'Keep practising until every check passes.'}</small></span></div>`+
+  c.items.map(i=>`<div class="row"><span class="ck2 ${i.ok?'ok':''}">${i.ok?'✓':'·'}</span><span class="l">${esc(i.name)}<small>${esc(i.detail)}</small></span></div>`).join('');
+ const st=d.stocks;$('#rstock').innerHTML=!st?'<p class="empty">The stock auto-tester isn\'t set up.</p>':!st.stats?'<p class="empty">No stock trades closed yet. It trades while the US market is open.</p>':
+  `<div class="row"><span class="l"><b>All settings</b><small>${st.stats.trades} trades · ${nf(st.stats.win_rate||0,0)}% won</small></span><span class="r ${cl(st.stats.pnl)}" style="font-weight:600">${sgn(st.stats.pnl)}</span></div>`+rGroup(st.testers,'');
+ $('#rrec').innerHTML=d.recent.slice(0,15).map(t=>`<div class="row">${ich(t.product)}<span class="l"><b>${esc(base(t.product))}</b> <span class="mute">${esc(t.source)}</span><small>${esc(t.closed.slice(5,16))} · ${esc(t.reason)}${t.rule?' · '+esc(t.rule):''}</small></span><span class="r ${cl(t.pnl)}" style="font-weight:600">${sgn(t.pnl)}</span></div>`).join('')||'<p class="empty">Closed trades appear here.</p>'}
+function rDraw(){const cv=$('#rcv');if(!cv||!RS.d||view()!=='results')return;const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+ const pts=RS.d.daily;const ink2=getComputedStyle(document.body).getPropertyValue('--ink2')||'#888';g.font='12px Inter,system-ui,sans-serif';
+ if(!pts.length){g.fillStyle=col('rsub');g.textAlign='center';g.fillText('Your profit or loss will be drawn here once trades close.',W/2,H/2);return}
+ const ser=[{day:'',total:0}].concat(pts),vals=ser.map(p=>p.total),mn=Math.min(0,...vals),mx=Math.max(0,...vals),pad=(mx-mn)*.12||1,lo=mn-pad,hi=mx+pad;
+ const L=56,R=8,T=8,B=22,x=i=>L+(W-L-R)*(ser.length===1?0:i/(ser.length-1)),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+ g.strokeStyle=col('rline');g.fillStyle=col('rsub');g.textAlign='right';g.lineWidth=1;
+ for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3;g.beginPath();g.moveTo(L,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillText(sgn(v).replace('.00',''),L-6,y(v)+4)}
+ g.setLineDash([4,4]);g.beginPath();g.moveTo(L,y(0));g.lineTo(W-R,y(0));g.stroke();g.setLineDash([]);
+ const last=vals[vals.length-1],c=last>=0?col('rpos'):col('rneg');
+ g.beginPath();ser.forEach((p,i)=>i?g.lineTo(x(i),y(p.total)):g.moveTo(x(i),y(p.total)));g.strokeStyle=c;g.lineWidth=2;g.stroke();
+ g.lineTo(x(ser.length-1),y(0));g.lineTo(x(0),y(0));g.closePath();g.globalAlpha=.12;g.fillStyle=c;g.fill();g.globalAlpha=1;
+ g.fillStyle=col('rsub');g.textAlign='center';const n=Math.min(pts.length,Math.max(2,Math.floor(W/110)));for(let k=0;k<n;k++){const i=1+Math.round((pts.length-1)*(n===1?0:k/(n-1)));const p=ser[i];if(p)g.fillText(p.day.slice(5),Math.min(W-R-18,Math.max(L+18,x(i))),H-5)}}
+$('#rrange').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;RS.range=b.dataset.r;rLoad()});
+$('#rmodes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;RS.mode=b.dataset.m;rLoad()});
+addEventListener('resize',()=>{if(view()==='results')rDraw()});
+if(view()==='alerts'){alLoad();alSyms()}if(view()==='results')setTimeout(rLoad,300);alLoad();
 }
 </script>
 </body></html>

@@ -259,6 +259,7 @@ client = make_client()
 # ---------------------------------------------------------------- storage
 
 TRADE_FIELDS = ["opened", "closed", "product", "size", "entry", "exit", "cost", "proceeds", "fees", "pnl", "reason", "paper", "bot"]
+EXPORT_FIELDS = TRADE_FIELDS + ["source", "rule"]
 
 
 class FileStore:
@@ -278,8 +279,12 @@ class FileStore:
 
     def add_trade(self, t):
         new = not TRADES_CSV.exists()
+        fields = EXPORT_FIELDS
+        if not new:  # keep an older file's columns so its rows stay lined up
+            with TRADES_CSV.open(newline="") as fh:
+                fields = next(csv.reader(fh), None) or TRADE_FIELDS
         with TRADES_CSV.open("a", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=TRADE_FIELDS, extrasaction="ignore")
+            w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
             if new:
                 w.writeheader()
             w.writerow(t)
@@ -373,13 +378,29 @@ def record_trade(pos, exit_price, proceeds, exit_fees, reason):
     pnl = proceeds - pos["cost"]
     t = {"opened": pos["opened"], "closed": now_str(), "product": pos["product"], "size": pos["size"], "entry": pos["entry"],
          "exit": exit_price, "cost": round(pos["cost"], 2), "proceeds": round(proceeds, 2), "fees": round(pos["fees"] + exit_fees, 2),
-         "pnl": round(pnl, 2), "reason": reason, "paper": pos["paper"], "bot": bool(pos.get("bot"))}
+         "pnl": round(pnl, 2), "reason": reason, "paper": pos["paper"], "bot": bool(pos.get("bot")),
+         "source": pos.get("source") or ("Auto-trader" if pos.get("bot") else "Manual"), "rule": pos.get("rule") or ""}
     STATE["trades"].insert(0, t)
     del STATE["trades"][500:]
     STATE["positions"].pop(pos["product"], None)
     store.add_trade(t)
     save_state()
+    coin = t["product"].replace("-USD", "")
+    notify(f"{coin} sold: {'+' if pnl >= 0 else '−'}${abs(pnl):,.2f}",
+           f"{reason}. {t['source']} trade{' (practice money)' if t['paper'] else ''}: bought for ${t['cost']:,.2f}, sold for ${t['proceeds']:,.2f} after fees.")
     return t
+
+
+NOTIFY = None  # set by alerts.py
+
+
+def notify(title, body):
+    """Send a trade notification to the user's devices (if alerts are set up). Never lets a failure stop trading."""
+    try:
+        if NOTIFY:
+            NOTIFY(title, body)
+    except Exception:
+        pass
 
 
 def realized_today(paper):
@@ -586,6 +607,9 @@ def finalize_buy(pos):
                stop=entry * (1 - pos["stop_pct"]), tp=entry * (1 + pos["tp_pct"]))
     save_state()
     protect(pos)
+    if pos.get("bot"):
+        notify(f"{pos['product'].replace('-USD', '')} bought", f"{pos.get('source', 'Auto-trader')}: limit buy filled at {entry:,.6g}"
+               f"{' (practice money)' if pos['paper'] else ''}. Stop {pos['stop']:,.6g}, target {pos['tp']:,.6g}.")
 
 
 def sync_positions(q):
@@ -714,7 +738,7 @@ def check_code(code):
     return False
 
 
-PUBLIC_PATHS = ("/login", "/health", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png", "/inter.woff2", "/bot/tick")  # /bot/tick checks its own key
+PUBLIC_PATHS = ("/login", "/health", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png", "/inter.woff2", "/bot/tick", "/alerts/tick", "/sw.js")  # /bot/tick checks its own key
 
 LOGIN_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sign in · Daytrade</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Daytrade">
@@ -746,7 +770,7 @@ if AUTH:
 
 @app.before_request
 def guard():
-    if request.path == "/bot/tick":  # the scheduler: checked against BOT_KEY in the route itself
+    if request.path in ("/bot/tick", "/alerts/tick"):  # the scheduler: checked against BOT_KEY in the route itself
         return None
     if AUTH:
         if request.path in PUBLIC_PATHS:
@@ -840,7 +864,7 @@ def logout():
 @app.get("/trades.csv")
 def trades_csv():
     buf = io.StringIO()
-    w = csv.DictWriter(buf, fieldnames=TRADE_FIELDS, extrasaction="ignore")
+    w = csv.DictWriter(buf, fieldnames=EXPORT_FIELDS, extrasaction="ignore")
     w.writeheader()
     for t in store.all_trades():
         w.writerow(t)
@@ -882,7 +906,11 @@ def status():
                 p["unrealized"] = round(pos["size"] * bid * (1 - fee) - pos["cost"], 2)
             positions.append(p)
         paper = not LIVE
-        return jsonify(mode="demo" if DEMO else ("live" if LIVE else "paper"), quotes=q, balances=bal, fee_tier=fee_tier(), taker_fee=fee, maker_fee=maker_fee(),
+        try:
+            ALERTS["check"](q)  # price alerts on coins already priced for this page
+        except Exception:
+            pass
+        return jsonify(mode="demo" if DEMO else ("live" if LIVE else "paper"), alert_seq=ALERTS["seq"](), quotes=q, balances=bal, fee_tier=fee_tier(), taker_fee=fee, maker_fee=maker_fee(),
                        positions=positions, trades=STATE["trades"][:50], products=visible(request.args.get("also")),
                        market={m["id"]: m for m in market()}, holdings=holdings(bal),
                        limits={"max_order_usd": MAX_ORDER_USD, "daily_loss_limit_usd": DAILY_LOSS_LIMIT_USD},
@@ -1437,6 +1465,25 @@ def scan_coins(c, gran, min_vol, limit, skip=()):
     return len(pids), hits
 
 
+GRAN_SHORT = {"ONE_MINUTE": "1m", "FIVE_MINUTE": "5m", "FIFTEEN_MINUTE": "15m", "THIRTY_MINUTE": "30m", "ONE_HOUR": "1h",
+              "TWO_HOUR": "2h", "SIX_HOUR": "6h", "ONE_DAY": "1d"}
+
+
+def bot_source():
+    return "Autopilot" if (BOT.get("autopilot") or {}).get("on") else "Auto-trader"
+
+
+def bot_rule_text(c, gran):
+    """A short name for the rule the auto-trader is using, kept with each trade for the Results page."""
+    pick = (BOT.get("autopilot") or {}).get("pick") if bot_source() == "Autopilot" else None
+    if pick and pick.get("label"):
+        return f"{pick['label'].split(' | ')[0]} · {GRAN_SHORT.get(gran, gran)}"
+    r = c["rule"]
+    txt = {"ema": f"Trend EMA {c['ef']}/{c['es']}", "rsi": f"RSI {c['rp']} buy<{c['rl']:g} sell>{c['rh']:g}",
+           "brk": f"Breakout {c['bl']}", "dip": f"Dip {c['dip_x']:g}%", "mom": f"Momentum {c['mom_x']:g}% in {c['mom_h']}h"}.get(r, r)
+    return f"{txt} · {GRAN_SHORT.get(gran, gran)}"
+
+
 def bot_today():
     paper, day = not LIVE, today()
     trades = [t for t in STATE["trades"] if t.get("bot") and t["paper"] == paper]
@@ -1518,7 +1565,12 @@ def bot_tick(source="schedule"):
             if err:
                 bot_log(pid, "error", why + ". Buy signal, but: " + err)
                 return
+            pos.update(source=bot_source(), rule=bot_rule_text(c, gran))
+            save_state()
             opened, open_now = opened + 1, open_now + 1
+            if not lim:
+                notify(f"{pid.replace('-USD', '')} bought", f"{pos['source']}: bought ${c['usd']:,.2f}{' (practice money)' if pos['paper'] else ''}"
+                       + (f" at {pos['entry']:,.6g}. Stop {pos['stop']:,.6g}, target {pos['tp']:,.6g}." if pos.get("entry") else "."))
             if lim:
                 bot_log(pid, "wait", why + f". Buy signal: placed a limit buy for ${c['usd']:,.2f}{' (paper)' if pos['paper'] else ''} at {pos['limit']:,.6g}."
                         f" It waits up to {min(3600, BOT_GRANS[gran]) // 60} minutes for the price, then cancels.")
@@ -1650,6 +1702,10 @@ import stockbot  # noqa: E402
 STOCKBOT = stockbot.register(_sys.modules[__name__], STOCKS)  # US stocks on an Alpaca paper (practice) account
 import probe  # noqa: E402
 probe.register(_sys.modules[__name__])  # /probe: finds replies a content filter blocks
+import alerts  # noqa: E402
+ALERTS = alerts.register(_sys.modules[__name__])  # price alerts and trade notifications
+import results  # noqa: E402
+results.register(_sys.modules[__name__])  # the Results page
 import assistant  # noqa: E402
 
 assistant.register(_sys.modules[__name__])

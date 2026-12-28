@@ -61,6 +61,9 @@ def register(A, S):
     def log(tid, sym, action, msg):
         ST["log"].insert(0, {"t": A.now_str(), "tester": tid, "sym": sym, "action": action, "msg": msg})
         del ST["log"][250:]
+        if action in ("buy", "sell"):
+            name = next((t["name"] for t in TESTERS if t["id"] == tid), "Stock auto-tester")
+            A.notify(f"{sym} {'bought' if action == 'buy' else 'sold'}", f"Stock auto-tester, {name}: {msg}")
 
     def ny_str(ts):
         return datetime.fromtimestamp(ts, NY).strftime("%a %-I:%M %p")

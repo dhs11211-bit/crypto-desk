@@ -134,6 +134,16 @@ else
   gcloud scheduler jobs create http crypto-desk-bot "${BOT_ARGS[@]/--update-headers/--headers}" >/dev/null
 fi
 echo "Scheduler job crypto-desk-bot is set."
+
+say "Price alert schedule (checks your price alerts every minute; does nothing when you have none)"
+ALERT_ARGS=(--location "$REGION" --schedule "* * * * *" --time-zone "Etc/UTC" --uri "$URL/alerts/tick" --http-method POST
+  --update-headers "X-Bot-Key=$(gcloud secrets versions access latest --secret desk-bot-key)" --attempt-deadline 60s)
+if gcloud scheduler jobs describe crypto-desk-alerts --location "$REGION" >/dev/null 2>&1; then
+  gcloud scheduler jobs update http crypto-desk-alerts "${ALERT_ARGS[@]}" >/dev/null
+else
+  gcloud scheduler jobs create http crypto-desk-alerts "${ALERT_ARGS[@]/--update-headers/--headers}" >/dev/null
+fi
+echo "Scheduler job crypto-desk-alerts is set."
 MODE="paper trading (real prices, no real orders)"
 $DEMO && MODE="DEMO (simulated exchange)"
 [[ "$DEMO" == false && "$LIVE_TRADING" == true ]] && MODE="LIVE - REAL MONEY"

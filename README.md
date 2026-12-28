@@ -146,6 +146,17 @@ Good to know for the cloud version:
 - **Stock research.** `bash research_stocks.sh` (in Cloud Shell, after adding your Alpaca keys) runs
   `tools/stock_research.py` as a one-off Cloud Run job: the same rules as the coin research on 6 months of real prices for
   today's most active stocks, in three price groups, as day trades (sold by the close) and as swing trades.
+- **Results.** How trading has actually gone, after fees: total profit or loss, win rate, fees, the worst drop from a
+  high point, a chart over time, and a breakdown by who traded (you, the auto-trader, Autopilot), by rule and by coin,
+  next to what Bitcoin did over the same time. Practice and real money are kept apart. A six-point checklist (at least
+  14 days and 20 trades, profit after fees, wins clearly bigger than losses, worst drop within the daily loss limit,
+  Autopilot's rule passing on unseen prices) shows whether practice results justify real money. It's a checklist, not a
+  promise.
+- **Alerts.** Price alerts for any Coinbase coin or US stock ("rises to" or "falls to" a price), plus a message when the
+  auto-trader, Autopilot or the stock auto-tester buys or sells. Prices are checked every minute by a second Cloud
+  Scheduler job (`crypto-desk-alerts`) and on every page refresh. Notifications reach your phone or computer even when
+  the site is closed (Web Push, signed with a key the site makes for itself; on iPhone, add the site to the Home Screen
+  first). The bell next to a coin's name starts an alert for it.
 - **AI assistant.** A chat with Claude (Anthropic's AI) that can look at live prices, scan every coin, look up stocks, check one coin's
   trend and RSI, run a backtest on real prices with your fees, and read your portfolio. It can *propose* a trade or new
   auto-trader settings, shown as a card with an Approve button: it never trades by itself, and every proposal stays
