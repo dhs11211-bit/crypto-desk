@@ -103,6 +103,9 @@ Good to know for the cloud version:
 
 - **Trade.** Coinbase's most traded coins with live prices and 24-hour change. Search finds every coin Coinbase sells.
   On a wide screen the order ticket sits to the right of the chart; on a phone it opens as a sheet.
+  The chart shows 30 minutes to 5 years (30m, 1H, 3H, 1D, 1W, 1M, 3M, 1Y, 5Y) or a **Custom** period with your choice
+  of candle size (1 minute to 1 day, up to 3,000 candles), as a line or candles, with optional 20- and 50-candle
+  moving averages and volume bars.
   Two order types: **Market** buys instantly at the asking price (Coinbase's higher "taker" fee). **Limit** waits at the
   best bid for up to 15 minutes and pays the lower "maker" fee; if the price doesn't come down to it, nothing is bought.
   The take-profit is a resting limit order, so it pays the maker fee too.
@@ -149,6 +152,11 @@ Good to know for the cloud version:
   inside the site's limits. It needs your own Claude API key from console.anthropic.com (billed by Anthropic,
   separately from a Claude.ai subscription; usually a few cents per question). Online, add the key on the Account tab:
   it's stored in your Google Cloud Secret Manager. On your computer, set `ANTHROPIC_API_KEY` in `.env`.
+  Answers appear as they are written, with each step shown (checking the market, testing a rule, searching news).
+  It can search the web for recent news (Anthropic charges about $10 per 1,000 searches, on top of the usual cost),
+  sees a short live summary of your account with every question, and suggests follow-up questions you can tap.
+  It uses Claude Opus 5.6, which needs your Claude account's standard 30-day data retention; if your account can't
+  use it, the app falls back to Claude Opus 5.5 by itself.
 - **All-coin research.** `python tools/autopick.py` tests auto-pick on 6 months of real prices for every coin trading
   over $100K a day, with fees and the bid/ask spread. In the test period (coins down about 40%) none of 1,728 settings
   made money; the typical result was -9% for coins over $10M a day, -28% over $1M and -38% down to $100K. Small coins

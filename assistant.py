@@ -12,8 +12,9 @@ import threading
 import time
 import uuid
 
-MODEL = "claude-opus-5-5"
-MAX_TOOL_ROUNDS = 12
+MODEL = "claude-opus-5-6"
+OLD_MODEL = "claude-opus-5-5"  # used only if the Claude account can't use the newest model (it needs 30-day data retention)
+MAX_TOOL_ROUNDS = 14
 SECRET = os.getenv("ANTHROPIC_KEY_SECRET", "anthropic-key")
 
 SYSTEM = """You are the AI assistant inside a private crypto day-trading app connected to the user's Coinbase account. The user is \
@@ -54,7 +55,21 @@ US stocks: the app can also trade US stocks on the user's Alpaca PRACTICE (paper
 Rules for proposals: always include a stop-loss. Keep amounts within the app's limits (the tools tell you). Say plainly what \
 could go wrong and how much the stop-loss would lose. If the app is in paper mode, say the trade uses practice money. If a \
 backtest of the idea loses money, say so and don't propose it as a money maker. If the user asks for something the app can't \
-do (shorting, real-money stocks, moving money), say so and suggest what they can do instead."""
+do (shorting, real-money stocks, moving money), say so and suggest what they can do instead.
+
+Each question comes with a short live snapshot of the app (time, mode, cash, open trades, what's switched on). Use it, \
+but call the tools for anything more detailed or for prices.
+
+News: you can search the web for recent news about a coin, a stock or the market (for example "why is Bitcoin down \
+today?"). Use it when the question is about what happened or why; say what the news says and where it came from, and \
+don't treat a headline as a trading signal. Prices always come from the app's tools, never from news articles.
+
+How to write answers:
+- Start with the answer in one or two sentences, then the evidence. Put key numbers in bold.
+- For comparisons of several coins or settings, use a small table (markdown, at most 6 rows).
+- For longer answers, use short headings (### Heading). Never more than about 250 words unless the user asks for detail.
+- End every answer with one line that starts with "Next:" followed by two or three short follow-up questions the \
+user might want to ask you, separated by " | ". Example: Next: Test this rule on 1-hour candles | Show my open trades"""
 
 
 def tools_spec():
@@ -420,71 +435,193 @@ def register(A):
     def assistant_status():
         return {"ready": bool(api_key()), "model": MODEL, "can_upload": bool(A.KEY_UPLOAD)}
 
-    @app.post("/api/assistant")
-    def assistant_chat():
-        body = request_json()
-        text = str(body.get("message") or "").strip()[:4000]
-        chat = str(body.get("chat") or "")[:40] or uuid.uuid4().hex
-        if not text:
-            return {"error": "Type a question."}, 400
-        if not api_key():
-            return {"error": "The AI assistant needs a Claude API key. Add one on the Account tab."}, 400
+    STEP = {"market_overview": "Looking at the whole market", "coin_details": "Checking the coin in detail", "scan_now": "Scanning coins for signals",
+            "backtest": "Testing the rule on real past prices", "portfolio": "Reading your portfolio and trades", "propose_trade": "Writing a trade proposal",
+            "propose_auto_trader": "Writing new auto-trader settings", "propose_stock_trade": "Writing a stock proposal", "stock_market": "Looking at US stocks",
+            "stock_details": "Checking the stock in detail", "autopilot": "Working with Autopilot", "web_search": "Searching recent news"}
+    state = {"model": MODEL}
+
+    def snapshot():
+        """A short live summary sent with each question, so the assistant knows the basics without spending a tool call."""
+        try:
+            from zoneinfo import ZoneInfo
+            from datetime import datetime
+            now = datetime.now(ZoneInfo(os.getenv("TIMEZONE", "America/New_York"))).strftime("%A %Y-%m-%d %H:%M %Z")
+            with A.LOCK:
+                bal = A.balances()
+                open_ = [f"{p['product']} ({p.get('status')}{', auto-trader' if p.get('bot') else ''})" for p in A.STATE["positions"].values()]
+                bot_on = A.BOT["config"]["enabled"]
+            ap = A.AUTOPILOT.view() if getattr(A, "AUTOPILOT", None) else {}
+            sb = getattr(A, "STOCKBOT", None)
+            return (f"[Live app snapshot, not written by the user. Time: {now}. Mode: "
+                    f"{'demo' if A.DEMO else ('REAL MONEY' if A.LIVE else 'paper (practice money)')}. "
+                    f"Cash: ${bal.get('USD', 0) + bal.get('USDC', 0):,.2f}. Open trades: {', '.join(open_) or 'none'}. "
+                    f"Auto-trader: {'on' if bot_on else 'off'}. Crypto Autopilot: {'on' if ap.get('on') else 'off'}"
+                    f"{', ' + str(ap.get('status')) if ap.get('on') else ''}. "
+                    f"Stock auto-tester: {'on' if sb and sb.view().get('enabled') else 'off'}.]")
+        except Exception as e:
+            return f"[Live app snapshot unavailable: {type(e).__name__}]"
+
+    def converse(text, chat):
+        """Run one question through Claude, yielding events for the page: status steps, reply text as it is written,
+        proposals, and a final 'done'. Trades are never placed here; proposals wait for the user's Approve."""
         import anthropic
         with lock:
+            fresh = bool(chat) and chat not in chats
+            chat = chat or uuid.uuid4().hex
             msgs = chats.setdefault(chat, {"messages": [], "busy": False, "t": time.time()})
             if msgs["busy"]:
-                return {"error": "Still working on your last question."}, 409
-            if len(msgs["messages"]) > 80:
-                return {"error": "This conversation is long. Press New chat to start a fresh one."}, 400
+                yield {"type": "error", "message": "Still working on your last question."}
+                return
+            if len(msgs["messages"]) > 120:
+                yield {"type": "error", "message": "This conversation is long. Press New chat to start a fresh one."}
+                return
             msgs["busy"] = True
             msgs["t"] = time.time()
-        history = msgs["messages"]
-        history.append({"role": "user", "content": text})
-        used = []
-        with lock:
             before = set(proposals)
+        yield {"type": "start", "chat": chat, "fresh": fresh}
+        history = msgs["messages"]
+        history.append({"role": "user", "content": [{"type": "text", "text": snapshot()}, {"type": "text", "text": text}]})
+        used, sources, reply = [], [], ""
+        tools = [dict(t, eager_input_streaming=True) for t in tools_spec()] + [
+            {"type": "web_search_20260318", "name": "web_search", "max_uses": 3}]
         try:
             cl = client()
-            for _ in range(MAX_TOOL_ROUNDS):
-                resp = cl.beta.messages.create(
-                    model=MODEL, max_tokens=16000, system=SYSTEM, tools=tools_spec(), messages=history,
-                    output_config={"effort": "medium"}, cache_control={"type": "ephemeral"},
-                    betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+            rounds = bad_json = 0
+            while rounds < MAX_TOOL_ROUNDS:
+                rounds += 1
+                turn_text, last_kind = "", ""
+                try:
+                    with cl.beta.messages.stream(
+                            model=state["model"], max_tokens=32000, system=SYSTEM, tools=tools, messages=history,
+                            output_config={"effort": "medium"}, cache_control={"type": "ephemeral"},
+                            betas=["server-side-fallback-2026-07-01"], fallbacks="default") as stream:
+                        for ev in stream:
+                            if ev.type == "content_block_start":
+                                kind = getattr(ev.content_block, "type", "")
+                                if kind in ("tool_use", "server_tool_use"):
+                                    name = getattr(ev.content_block, "name", "")
+                                    yield {"type": "step", "text": STEP.get(name, "Working")}
+                                elif kind == "text" and turn_text and last_kind != "text":  # text after a search: start a new paragraph
+                                    turn_text += "\n\n"
+                                    yield {"type": "text", "text": "\n\n"}
+                                last_kind = kind
+                            elif ev.type == "text":
+                                turn_text += ev.text
+                                yield {"type": "text", "text": ev.text}
+                        resp = stream.get_final_message()
+                    bad_json = 0
+                except ValueError:  # a tool call's input wasn't valid JSON: ask again (twice at most)
+                    bad_json += 1
+                    if bad_json > 2:
+                        raise
+                    continue
+                except anthropic.BadRequestError as e:
+                    if state["model"] != OLD_MODEL and "retention" in str(e).lower():
+                        state["model"] = OLD_MODEL  # this Claude account can't use the newest model; use the one before it
+                        rounds -= 1
+                        continue
+                    raise
+                for b in resp.content:
+                    for c in (getattr(b, "citations", None) or []):
+                        u = getattr(c, "url", None)
+                        if u and u not in [x["url"] for x in sources]:
+                            sources.append({"url": u, "title": getattr(c, "title", None) or u})
+                    if getattr(b, "type", "") == "server_tool_use":
+                        used.append(getattr(b, "name", "web_search"))
                 if resp.stop_reason == "refusal":
                     history.append({"role": "assistant", "content": resp.content or [{"type": "text", "text": "(declined)"}]})
-                    return {"chat": chat, "reply": "Sorry, I can't help with that one.", "proposals": new_proposals(chat, before), "tools": used}
+                    reply = "Sorry, I can't help with that one."
+                    yield {"type": "replace", "text": reply}
+                    break
                 history.append({"role": "assistant", "content": resp.content})
-                calls = [b for b in resp.content if b.type == "tool_use"]
+                reply = (reply + "\n\n" if reply and turn_text else reply) + turn_text
                 if resp.stop_reason == "pause_turn":
                     continue
-                if not calls:
+                calls = [b for b in resp.content if b.type == "tool_use"]
+                if resp.stop_reason != "tool_use" or not calls:
+                    if resp.stop_reason == "max_tokens":
+                        yield {"type": "text", "text": "\n\n(I ran out of room there. Ask me to continue.)"}
                     break
+                if turn_text:
+                    yield {"type": "text", "text": "\n\n"}
                 results = []
                 for b in calls:
                     used.append(b.name)
-                    out = run_tool(b.name, b.input, chat)
+                    out = run_tool(b.name, b.input if isinstance(b.input, dict) else {}, chat)
                     results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(out, default=str)[:60000],
                                     **({"is_error": True} if isinstance(out, dict) and "error" in out else {})})
+                    for pr in new_proposals(chat, before):
+                        before.add(pr["id"])
+                        yield {"type": "proposal", "proposal": pr}
                 history.append({"role": "user", "content": results})
-            reply = "\n\n".join(b.text for b in resp.content if b.type == "text").strip()
-            if resp.stop_reason == "tool_use":  # ran out of rounds mid-way
-                history.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": b.id, "content": "Stopped: too many steps."} for b in calls]})
-                history.append({"role": "assistant", "content": "I had to stop there because that took too many steps. Ask me a narrower question."})
-                reply = (reply + "\n\n" if reply else "") + "I had to stop there because that took too many steps. Ask me a narrower question."
-            return {"chat": chat, "reply": reply or "Done.", "proposals": new_proposals(chat, before), "tools": used}
+            else:
+                note = "I had to stop there because that took too many steps. Ask me a narrower question."
+                history.append({"role": "assistant", "content": note})
+                yield {"type": "text", "text": "\n\n" + note}
+            yield {"type": "done", "chat": chat, "tools": used, "sources": sources[:8]}
         except anthropic.AuthenticationError:
             key_cache.update(key=None, t=0)
-            return {"error": "Claude didn't accept the API key. Add a new one on the Account tab."}, 400
+            yield {"type": "error", "message": "Claude didn't accept the API key. Add a new one on the Account tab."}
         except anthropic.RateLimitError:
-            return {"error": "Claude is busy or your API account hit its limit. Try again in a minute, or check your Claude Console billing."}, 429
+            yield {"type": "error", "message": "Claude is busy or your API account hit its limit. Try again in a minute, or check your Claude Console billing."}
         except anthropic.APIStatusError as e:
-            return {"error": f"Claude returned an error ({e.status_code}). Try again."}, 502
+            yield {"type": "error", "message": f"Claude returned an error ({e.status_code}). Try again."}
         except anthropic.APIConnectionError:
-            return {"error": "Couldn't reach Claude. Try again."}, 502
+            yield {"type": "error", "message": "Couldn't reach Claude. Try again."}
+        except Exception as e:
+            yield {"type": "error", "message": f"Something went wrong ({type(e).__name__}). Try again."}
         finally:
             drop_dangling(history)
             with lock:
                 msgs["busy"] = False
+
+    def chat_args():
+        body = request_json()
+        return str(body.get("message") or "").strip()[:4000], str(body.get("chat") or "")[:40]
+
+    @app.post("/api/assistant")
+    def assistant_chat():
+        """The whole answer in one JSON reply (used by tests and older pages)."""
+        text, chat = chat_args()
+        if not text:
+            return {"error": "Type a question."}, 400
+        if not api_key():
+            return {"error": "The AI assistant needs a Claude API key. Add one on the Account tab."}, 400
+        out = {"chat": chat, "reply": "", "proposals": [], "tools": [], "sources": []}
+        for ev in converse(text, chat):
+            t = ev["type"]
+            if t == "error":
+                return {"error": ev["message"]}, 409 if "Still working" in ev["message"] else 502
+            if t == "text":
+                out["reply"] += ev["text"]
+            elif t == "replace":
+                out["reply"] = ev["text"]
+            elif t == "proposal":
+                out["proposals"].append(ev["proposal"])
+            elif t in ("start", "done"):
+                out["chat"] = ev["chat"]
+                if t == "done":
+                    out["tools"], out["sources"] = ev["tools"], ev["sources"]
+        out["reply"] = out["reply"].strip() or "Done."
+        return out
+
+    @app.post("/api/assistant/stream")
+    def assistant_stream():
+        """The answer as it is written (server-sent events), so the page can show each step and the words as they arrive."""
+        from flask import Response
+        text, chat = chat_args()
+        if not text:
+            return {"error": "Type a question."}, 400
+        if not api_key():
+            return {"error": "The AI assistant needs a Claude API key. Add one on the Account tab."}, 400
+
+        def gen():
+            yield ": start\n\n"
+            for ev in converse(text, chat):
+                yield "data: " + json.dumps(ev, default=str) + "\n\n"
+
+        return Response(gen(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     def drop_dangling(history):
         """Keep the conversation valid if a turn failed midway: it must end with an assistant turn (or be empty)."""

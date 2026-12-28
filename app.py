@@ -184,7 +184,7 @@ class FakeExchange:
         for i in range(n):  # walk backwards from the current price
             c = p
             o = c / math.exp(r.gauss(0, 0.002 * k))
-            out.append({"start": str(int(end) - step * (i + 1)), "open": str(o), "close": str(c), "high": str(max(o, c) * (1 + abs(r.gauss(0, 0.0008 * k)))), "low": str(min(o, c) * (1 - abs(r.gauss(0, 0.0008 * k))))})
+            out.append({"start": str(int(end) - step * (i + 1)), "open": str(o), "close": str(c), "high": str(max(o, c) * (1 + abs(r.gauss(0, 0.0008 * k)))), "low": str(min(o, c) * (1 - abs(r.gauss(0, 0.0008 * k)))), "volume": str(abs(r.gauss(10, 4)) * step / 60)})
             p = o
         return {"candles": out}
 
@@ -714,19 +714,20 @@ def check_code(code):
     return False
 
 
-PUBLIC_PATHS = ("/login", "/health", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png", "/bot/tick")  # /bot/tick checks its own key
+PUBLIC_PATHS = ("/login", "/health", "/healthz", "/manifest.webmanifest", "/icon-180.png", "/icon-512.png", "/inter.woff2", "/bot/tick")  # /bot/tick checks its own key
 
 LOGIN_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sign in · Daytrade</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Daytrade">
 <link rel="apple-touch-icon" href="/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">
-<style>:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink2:light-dark(rgba(60,60,67,.62),rgba(235,235,245,.62));--sep:light-dark(rgba(60,60,67,.16),rgba(84,84,88,.55))}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bg);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-form{width:min(380px,100%);text-align:center}.logo{width:76px;height:76px;border-radius:18px;margin:0 auto 18px;display:block}
-h1{font:700 28px/1.1 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;margin:0 0 6px}p.s{color:var(--ink2);margin:0 0 24px;font-size:15px}
-.g{background:var(--card);border-radius:12px;overflow:hidden;text-align:left}.g label{display:block;padding:0 16px;position:relative}.g label+label::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
-input{font:inherit;width:100%;min-height:50px;border:0;background:transparent;color:inherit;outline:none}
-button{margin-top:22px;width:100%;min-height:52px;border:0;border-radius:14px;background:light-dark(#007aff,#0a84ff);color:#fff;font:600 17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:pointer}
-p.e{color:light-dark(#d92d20,#ff453a);font-weight:600;margin:16px 0 0;font-size:15px}</style></head>
+<style>@font-face{font-family:Inter;font-weight:400 700;font-display:swap;src:url(/inter.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0a0c10);--card:light-dark(#fff,#12151b);--line:light-dark(#e4e7ec,rgba(255,255,255,.08));--ink2:light-dark(#5b6472,rgba(233,236,241,.6));--blue:light-dark(#2563eb,#3d7bfd)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bg);color:light-dark(#0f1419,#e9ecf1);font:15px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+form{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 28px;box-shadow:0 10px 40px light-dark(rgba(16,24,40,.08),rgba(0,0,0,.4))}.logo{width:52px;height:52px;border-radius:13px;margin:0 0 18px;display:block}
+h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 4px}p.s{color:var(--ink2);margin:0 0 22px;font-size:14px}
+.g label{display:block;margin-bottom:10px}
+input{font:inherit;width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:light-dark(#f8f9fb,#0d1015);color:inherit;outline:none}input:focus{border-color:var(--blue);box-shadow:0 0 0 3px light-dark(rgba(37,99,235,.15),rgba(61,123,253,.25))}
+button{margin-top:8px;width:100%;min-height:46px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}button:hover{filter:brightness(1.08)}
+p.e{color:light-dark(#dc2626,#f87171);font-weight:600;margin:14px 0 0;font-size:14px}</style></head>
 <body><form method="post" action="/login"><img class="logo" src="/icon-180.png" alt=""><h1>Daytrade</h1><p class="s">Sign in to your trading desk</p>
 <div class="g"><label><input name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus aria-label="Password"></label>
 <label><input name="code" inputmode="numeric" placeholder="6-digit code from your authenticator" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-label="6-digit code"></label></div>
@@ -786,9 +787,15 @@ def healthz():
 
 @app.get("/manifest.webmanifest")
 def manifest():
-    return jsonify(name="Daytrade", short_name="Daytrade", start_url="/", display="standalone", background_color="#f2f2f7",
-                   theme_color="#f2f2f7", icons=[{"src": "/icon-180.png", "sizes": "180x180", "type": "image/png"},
+    return jsonify(name="Daytrade", short_name="Daytrade", start_url="/", display="standalone", background_color="#0a0c10",
+                   theme_color="#0a0c10", icons=[{"src": "/icon-180.png", "sizes": "180x180", "type": "image/png"},
                                                  {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}])
+
+
+@app.get("/inter.woff2")
+def font():
+    """Inter (SIL Open Font License), served from this site so the page needs no outside font service."""
+    return Response((HERE / "static" / "inter.woff2").read_bytes(), mimetype="font/woff2", headers={"Cache-Control": "public, max-age=2592000"})
 
 
 @app.get("/icon-<int:size>.png")
@@ -966,7 +973,7 @@ def candles():
         r = d(client.get_public_candles(product_id=pid, start=str(end - 180 * 60), end=str(end), granularity="ONE_MINUTE"))
     except Exception:  # usually Coinbase limiting how fast the page loads many small charts at once; the page tries again
         return jsonify(error="Coinbase is busy; the chart will load on the next refresh."), 503
-    cs = [{"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"])} for c in r.get("candles", [])]
+    cs = [candle(c) for c in r.get("candles", [])]
     return jsonify(sorted(cs, key=lambda c: c["t"]))
 
 
@@ -994,7 +1001,41 @@ def history():
         return jsonify(error="Coinbase didn't send the price history (" + str(e)[:120] + "). Try again in a minute."), 502
 
 
-def history_candles(pid, gran, days=None):
+def candle(c):
+    return {"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"]), "v": f(c.get("volume"))}
+
+
+CHART_MAX_CANDLES = 3000  # more than this makes the chart slow to draw
+
+
+@app.get("/api/chart")
+def chart():
+    """Candles for the Trade chart over any period from 10 minutes to 5 years. With granularity=auto it picks the smallest
+    candle size that keeps the chart under about 400 candles."""
+    pid = request.args.get("product", "")
+    if pid not in tradable():
+        abort(400)
+    minutes = int(min(1830 * 1440, max(10, f(request.args.get("minutes"), 60))))
+    gran = request.args.get("granularity", "auto")
+    if gran == "auto":
+        gran = next((g for g, sec in HISTORY.items() if minutes * 60 / sec <= 400), "ONE_DAY")
+    elif gran not in HISTORY:
+        abort(400)
+    sec = HISTORY[gran]
+    if minutes * 60 // sec > CHART_MAX_CANDLES:
+        most = CHART_MAX_CANDLES * sec // 60
+        return jsonify(error=f"That's more than {CHART_MAX_CANDLES:,} candles. Pick bigger candles, or at most "
+                             f"{most // 1440:,} days with these." if most >= 2880 else f"That's more than {CHART_MAX_CANDLES:,} candles. "
+                             f"Pick bigger candles, or at most {most // 60:,} hours with these."), 400
+    try:
+        cs = history_candles(pid, gran, round((minutes * 60 + 2 * sec) / 86400, 4), ttl=min(600, max(30, sec)))
+    except Exception as e:
+        return jsonify(error="Coinbase didn't send the prices (" + str(e)[:100] + "). Try again in a minute."), 502
+    since = time.time() - minutes * 60 - sec
+    return jsonify(granularity=gran, seconds=sec, candles=[c for c in cs if c["t"] >= since])
+
+
+def history_candles(pid, gran, days=None, ttl=600):
     """Completed and current candles, oldest first. Fetched 300 at a time (Coinbase's limit), 6 requests in parallel, going back
     until `days` or until the coin's first day on Coinbase."""
     import concurrent.futures as cf
@@ -1012,7 +1053,7 @@ def history_candles(pid, gran, days=None):
 
     def get():
         end = int(time.time()) // sec * sec
-        start, out, t = end - days * 86400, {}, end
+        start, out, t = end - int(days * 86400), {}, end
         with cf.ThreadPoolExecutor(6) as ex:
             while t > start:
                 spans = []
@@ -1025,12 +1066,12 @@ def history_candles(pid, gran, days=None):
                 got = list(ex.map(lambda st: chunk(*st), spans))
                 for cs in got:
                     for c in cs:
-                        out[int(c["start"])] = {"t": int(c["start"]), "o": f(c["open"]), "h": f(c["high"]), "l": f(c["low"]), "c": f(c["close"])}
+                        out[int(c["start"])] = candle(c)
                 if not any(got):  # before the coin was listed: nothing older exists
                     break
         return sorted(out.values(), key=lambda c: c["t"])
 
-    return cached(f"h:{pid}:{gran}:{days}", 600, get)
+    return cached(f"h:{pid}:{gran}:{days}:{ttl}", ttl, get)
 
 
 def read_order_args():
